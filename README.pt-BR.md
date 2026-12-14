@@ -18,7 +18,7 @@ Defina seus amplificadores, gabinetes, curvas de EQ, layouts de footswitch e pos
 ## Instalação
 
 ```bash
-git clone [https://github.com/fabiastra/gp200-master-tools.git](https://github.com/fabiastra/gp200-master-tools.git)
+git clone https://github.com/fabiastra/gp200-master-tools.git
 cd gp200-master-tools
 
 python3 -m venv .venv
