@@ -2,6 +2,8 @@
 
 *Read in [English](README.md).*
 
+*Leia o [Manual Completo (CLI & `config.toml`)](docs/MANUAL.pt-BR.md).*
+
 Ferramentas de linha de comando orientadas a presets e blocos mestres para inspecionar, sincronizar, baixar e enviar (experimental) presets `.prst` da **Valeton GP-200** no macOS e Linux.
 
 Defina seus amplificadores, gabinetes, curvas de EQ, layouts de footswitch e posições de repouso dos pedais de expressão uma única vez em presets mestres ou no `config.toml`, e propague tudo de forma limpa pelos demais bancos. O núcleo de leitura binária, exportação multi-formato e sincronização usa apenas a biblioteca padrão do Python 3.11+ (sem dependências externas). A comunicação bidirecional via USB-MIDI SysEx é habilitada pelo extra opcional `[midi]`.
@@ -97,7 +99,7 @@ gp200 upload --all --clear --pull
 ## Notas sobre o Formato Binário `.prst`
 
 * **Checksum**: Os 2 bytes finais armazenam a soma de 16 bits em big-endian de todos os bytes anteriores (`struct.pack(">H", sum(buf[:-2]) & 0xFFFF)`).
-* **Máscara de `CTRL 1–8**`: Apenas os bits `0..10` (`mask & 0x07FF`) representam os 11 slots de efeito (`PRE` a `VOL`). Os bits `11..15` podem conter lixo de memória e são filtrados.
+* **Máscara de `CTRL 1–8`**: Apenas os bits `0..10` (`mask & 0x07FF`) representam os 11 slots de efeito (`PRE` a `VOL`). Os bits `11..15` podem conter lixo de memória e são filtrados.
 * **Pedais de Expressão**: Os valores de repouso do mestre seguem a prioridade (`EXP 1A` ponta/`MAX` → `EXP 2` calcanhar/`MIN` → `EXP 1B` ponta/`MAX`), mantendo os destinos alinhados sem sobrescrever o extremo de efeito.
 
 ## Desenvolvimento
