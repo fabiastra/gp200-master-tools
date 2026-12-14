@@ -2,6 +2,8 @@
 
 *Leia em [Português (Brasil)](README.pt-BR.md).*
 
+*Read the [Complete Manual (CLI & `config.toml`)](docs/MANUAL.md).*
+
 Master-driven command-line tools to inspect, synchronize, pull, and experimentally upload **Valeton GP-200** `.prst` presets on macOS and Linux.
 
 Define your core amps, cabs, EQ curves, footswitch layouts, and expression pedal resting bounds once in master presets or `config.toml`, and propagate them cleanly across your entire bank library. The core binary parser, multi-format summary exporter, and preset synchronizer run on the Python 3.11+ standard library with zero external runtime dependencies. Optional bi-directional USB-MIDI SysEx support is provided via `[midi]`.
