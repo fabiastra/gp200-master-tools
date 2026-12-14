@@ -8,9 +8,9 @@ Defina seus amplificadores, gabinetes, curvas de EQ, layouts de footswitch e pos
 
 ## Recursos
 
-- **`gp200 summary`**: Converte arquivos `.prst` em **Markdown (`.md`)**, **HTML autônomo (`.html`)** (tema escuro e impressão/PDF em A4 paisagem) ou **texto puro (`.txt`)** compacto para celular/terminal. Exibe pasta de origem, ordem da cadeia de sinal (blocos ativos em maiúsculo e negrito), roteamento do `FX LOOP` (`Send`/`Return` e modo `Series`/`Parallel`), parâmetros nomeados de cada efeito, atribuições `CTRL 1–8` e faixas dos pedais de expressão (`EXP 1A`, `EXP 1B`, `EXP 2`).
+- **`gp200 summary`**: Converte arquivos `.prst` em **HTML autônomo (`.html`)** (tema escuro, índice clicável, blocos ativos destacados por cor, `CTRLs` empilhados, cards por pedal `EXP` e impressão/PDF em A4 paisagem) ou **texto puro (`.txt`)** compacto para celular e terminal. Exibe pasta de origem, ordem da cadeia de sinal, roteamento do `FX LOOP` (`Send`/`Return` e modo `Series`/`Parallel`), parâmetros nomeados de cada efeito, atribuições `CTRL 1–8` e faixas dos pedais de expressão (`EXP 1A`, `EXP 1B`, `EXP 2`).
 - **`gp200 sync`**: Sincronizador não-destrutivo guiado por regras em `config.toml`. Propaga blocos-base (`DST`, `AMP`, `NR`, `CAB`, `EQ`) a partir de patches mestres, blocos fixos (`[fixed_blocks]`), `Patch Vol`, níveis do `FX Loop`, permutações/regras de `CTRL` e limites de repouso de `EXP` (`EXP 1A max → EXP 2 min → EXP 1B max` e alinhamento de cortes do `CAB`) respeitando travas (`[locks]`) e proteções automáticas.
-- **`gp200 pull`**: Baixa presets diretamente da memória flash da GP-200 (`01-A` a `64-D`), reconstrói arquivos `.prst` válidos de 1224 bytes com checksum atualizado e gera automaticamente o resumo em Markdown.
+- **`gp200 pull`**: Baixa presets diretamente da memória flash da GP-200 (`01-A` a `64-D`), reconstrói arquivos `.prst` válidos de 1224 bytes com checksum atualizado e gera automaticamente o resumo em HTML.
 - **`gp200 upload` *(Experimental)***: Envio direto para a memória flash da GP-200 via USB-MIDI SysEx com codificação em *nibbles* (`0x12`), lista de exclusão (`skip_upload`), backup com data/hora + limpeza prévia de slots (`--clear`) e captura pós-reinicialização (`--pull`).
 
 > **Aviso sobre o `gp200 upload`:** A escrita direta na flash via SysEx é um recurso experimental. Algumas versões de firmware da GP-200 apresentam remapeamento errático de parâmetros de `EXP`/`MOD`/`PRE` em importações em lote (tanto via SysEx quanto no *bulk import* do Editor oficial). Sempre faça backup antes, ou use o `gp200 sync` offline e importe os `.prst` gerados manualmente um a um pelo GP-200 Editor oficial.
@@ -45,17 +45,17 @@ O arquivo `config.toml` é ignorado pelo `.gitignore` para manter caminhos pesso
 
 ## Uso
 
-### 1. Gerar resumos dos presets (Markdown, HTML, TXT)
+### 1. Gerar resumos dos presets (HTML e TXT)
 
 ```bash
-# Resumo padrão em Markdown
+# Resumo padrão em HTML autônomo
 gp200 summary
 
-# Gerar os três formatos (.md, .html e .txt) de uma vez
+# Gerar os dois formatos (.html e .txt) de uma vez
 gp200 summary --format all
 
-# Informando diretório e formato explicitamente
-gp200 summary --dir ~/Music/Valeton/presets --out presets_resumo.html --format html
+# Informando diretório e formato texto explicitamente
+gp200 summary --dir ~/Music/Valeton/presets --out presets_resumo.txt --format txt
 
 ```
 
@@ -79,7 +79,7 @@ Feche o **GP-200 Editor** oficial antes de abrir a porta USB-MIDI.
 # Listar portas MIDI disponíveis (macOS CoreMIDI / Linux ALSA)
 gp200 upload --list-ports
 
-# Baixar bancos ou slots específicos da GP-200 para pull_dir + resumo Markdown
+# Baixar bancos ou slots específicos da GP-200 para pull_dir + resumo HTML
 gp200 pull --banks 1-5,64
 gp200 pull --slots 01-A,08-A,64-D
 
@@ -111,5 +111,4 @@ pytest -v
 
 ## Licença
 
-MIT — veja [LICENSE](https://www.google.com/search?q=LICENSE).
-
+MIT — veja [LICENSE](LICENSE).

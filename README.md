@@ -8,9 +8,9 @@ Define your core amps, cabs, EQ curves, footswitch layouts, and expression pedal
 
 ## Features
 
-- **`gp200 summary`**: Decodes `.prst` files into **Markdown (`.md`)**, standalone **HTML (`.html`)** (dark theme + print-to-PDF A4 landscape layout), or compact **plain text (`.txt`)**. Displays folder origin, signal chain order (active modules in bold uppercase), `FX LOOP` routing (`Send`/`Return` levels and `Series`/`Parallel` mode), named effect parameters, `CTRL 1–8` footswitch assignments, and expression pedal ranges (`EXP 1A`, `EXP 1B`, `EXP 2`).
+- **`gp200 summary`**: Decodes `.prst` files into standalone **HTML (`.html`)** (dark theme, clickable Table of Contents, color-coded active modules, stacked `CTRL` layout, `EXP` pedal cards, and print-to-PDF A4 landscape styling) or compact **plain text (`.txt`)** for mobile and terminal. Displays folder origin, signal chain order, `FX LOOP` routing (`Send`/`Return` levels and `Series`/`Parallel` mode), named effect parameters, `CTRL 1–8` footswitch assignments, and expression pedal ranges (`EXP 1A`, `EXP 1B`, `EXP 2`).
 - **`gp200 sync`**: Non-destructive, rule-based preset synchronizer driven by `config.toml`. Propagates core amp/cab/drive/gate/EQ blocks from master patches, fixed `[fixed_blocks]` curves, `Patch Vol`, `FX Loop` levels, `CTRL` layout rotations/rules, and `EXP` resting bounds (`EXP 1A max → EXP 2 min → EXP 1B max`, plus `CAB` cut alignment) while respecting per-patch locks (`[locks]`) and automatic smart protections.
-- **`gp200 pull`**: Downloads presets directly from GP-200 flash memory (`01-A` through `64-D`), reconstructs valid 1224-byte `.prst` files with updated checksums, and automatically generates a Markdown summary.
+- **`gp200 pull`**: Downloads presets directly from GP-200 flash memory (`01-A` through `64-D`), reconstructs valid 1224-byte `.prst` files with updated checksums, and automatically generates an HTML summary.
 - **`gp200 upload` *(Experimental)***: Direct USB-MIDI SysEx flash uploader with 4-bit nibble framing (`0x12`), `skip_upload` exclusions, optional pre-clear backup + slot wipe (`--clear`), and post-reboot verification pull (`--pull`).
 
 > **Note on `gp200 upload`:** Direct flash writing over SysEx is experimental. Some GP-200 firmware versions can exhibit erratic `EXP`/`MOD`/`PRE` parameter remapping during batch flash imports (both over SysEx and in the official Editor's bulk import). Always back up your unit first, or use `gp200 sync` offline and import the generated `.prst` files manually one by one in the official GP-200 Editor.
@@ -45,17 +45,17 @@ cp examples/config.example.toml config.toml
 
 ## Usage
 
-### 1. Export preset summaries (Markdown, HTML, TXT)
+### 1. Export preset summaries (HTML and TXT)
 
 ```bash
-# Default Markdown summary
+# Default standalone HTML summary
 gp200 summary
 
-# Export all formats (.md, .html, .txt) at once
+# Export both formats (.html and .txt) at once
 gp200 summary --format all
 
-# Explicit directory and output file
-gp200 summary --dir ~/Music/Valeton/presets --out presets_summary.html --format html
+# Explicit directory and plain-text output
+gp200 summary --dir ~/Music/Valeton/presets --out presets_summary.txt --format txt
 
 ```
 
@@ -79,7 +79,7 @@ Close the official **GP-200 Editor** before opening the USB-MIDI port.
 # List detected MIDI ports (macOS CoreMIDI / Linux ALSA)
 gp200 upload --list-ports
 
-# Pull specific banks or slots from GP-200 flash into pull_dir + Markdown summary
+# Pull specific banks or slots from GP-200 flash into pull_dir + HTML summary
 gp200 pull --banks 1-5,64
 gp200 pull --slots 01-A,08-A,64-D
 
@@ -111,5 +111,4 @@ pytest -v
 
 ## License
 
-MIT — see [LICENSE](https://www.google.com/search?q=LICENSE).
-
+MIT — see [LICENSE](LICENSE).

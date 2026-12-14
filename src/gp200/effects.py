@@ -215,6 +215,10 @@ EFFECT_SPECS: dict[tuple[int, int], EffectSpec] = {
   (CAT_MOD, ID_AUTO_SWELL): EffectSpec(
     "Auto Swell", (("Attack", 0), ("Curve", 1))
   ),
+  (CAT_MOD, 0x002F): EffectSpec(
+    "Hold",
+    (("Volume", 0), ("Activate", 1)),
+  ),
   # WAH (0x0500)
   (CAT_WAH, 0x0007): EffectSpec(
     "B-Wah", (("Pos", 0), ("Range", 1), ("Q", 2), ("Vol", 3))
@@ -295,6 +299,18 @@ EFFECT_SPECS: dict[tuple[int, int], EffectSpec] = {
   ),
   (CAT_RVB, 0x000E): EffectSpec(
     "Arena",
+    (
+      ("Mix", 0),
+      ("PreDly", 1),
+      ("Decay", 2),
+      ("LoDamp", 3),
+      ("HiDamp", 4),
+      ("Mod", 5),
+      ("Trail", 6),
+    ),
+  ),
+  (CAT_RVB, 0x0012): EffectSpec(
+    "Tube Spring",
     (
       ("Mix", 0),
       ("PreDly", 1),

@@ -24,6 +24,12 @@ EXP_PEDAL_CLASSES: dict[str, str] = {
   "EXP 1B": "exp-1b",
   "EXP 2": "exp-2",
 }
+TOGGLE_PARAMS: frozenset[str] = frozenset({"Activate", "Sync", "Trail"})
+
+
+def format_toggle_value(raw_val: float) -> str:
+  """Convert a 0/1 toggle parameter into OFF/ON."""
+  return "ON" if int(round(raw_val)) >= 1 else "OFF"
 
 
 def format_number(val: float) -> str:
@@ -86,7 +92,9 @@ def extract_module_params(
   sync_on = any(lbl == "Sync" and v == 1 for lbl, v in items)
   formatted: list[tuple[str, str]] = []
   for lbl, val in items:
-    if sync_on and lbl in ("Time", "Rate") and isinstance(val, int):
+    if lbl in TOGGLE_PARAMS:
+      formatted.append((lbl, format_toggle_value(val)))
+    elif sync_on and lbl in ("Time", "Rate") and isinstance(val, int):
       formatted.append((lbl, format_sync_value(val)))
     elif isinstance(val, int):
       formatted.append((lbl, str(val)))
@@ -172,7 +180,10 @@ def _collect_preset_view(preset: PresetData) -> dict:
     else:
       p_label = f"P{exp.param_idx + 1}"
 
-    if sync_by_slot.get(exp.slot_id) and p_label in ("Time", "Rate"):
+    if p_label in TOGGLE_PARAMS:
+      min_out = format_toggle_value(exp.min_val)
+      max_out = format_toggle_value(exp.max_val)
+    elif sync_by_slot.get(exp.slot_id) and p_label in ("Time", "Rate"):
       min_out = format_sync_value(exp.min_val)
       max_out = format_sync_value(exp.max_val)
     else:
@@ -457,7 +468,8 @@ def _wrap_html_document(
     :root {
       --bg: #111317; --card: #191d24; --border: #2a313d;
       --text: #f1f5f9; --muted: #8b95a5; --accent: #4ea1ff;
-      --on-bg: #1e293b; --off-text: #5d6778; --param-lbl: #93c5fd;
+      --on-bg: #1e293b; --off-dim: #5d6778; --off-text: #94a3b8;
+      --off-lbl: #7a8fa8; --param-lbl: #93c5fd;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
@@ -533,7 +545,7 @@ def _wrap_html_document(
       background: var(--on-bg); color: #fff; font-weight: 700;
       border: 1px solid #3b82f6;
     }
-    .chip-off { background: #14171d; color: var(--off-text); }
+    .chip-off { background: #14171d; color: var(--off-dim); }
     .arrow { color: var(--muted); font-size: 12px; }
     .table-wrap { overflow-x: auto; }
     table {
@@ -546,7 +558,7 @@ def _wrap_html_document(
     }
     th { font-weight: 700; }
     th.th-on { background: #222b3a; color: #f8fafc; }
-    th.th-off { background: #161a21; color: var(--off-text); }
+    th.th-off { background: #161a21; color: var(--off-dim); }
     td.on {
       color: var(--text); font-weight: 400; font-style: normal;
     }
@@ -555,11 +567,11 @@ def _wrap_html_document(
     }
     td.badge-on { color: #4ade80; font-weight: 700; }
     td.badge-off {
-      color: var(--off-text); font-weight: 400; font-style: normal;
+      color: var(--off-dim); font-weight: 400; font-style: normal;
     }
     .p-lbl { font-size: 11px; }
     td.on .p-lbl { color: var(--param-lbl); }
-    td.off .p-lbl { color: var(--off-text); }
+    td.off .p-lbl { color: var(--off-lbl); }
     .p-val { padding-left: 8px; }
     .bottom-grid {
       display: grid;
@@ -623,8 +635,9 @@ def _wrap_html_document(
       body { background: #fff; color: #111; padding: 0; font-size: 11px; }
       nav.toc, .back-top { display: none; }
       header.top { border-color: #ccc; }
-      header.top .sub, .arrow, td.off, .chip-off, td.badge-off,
-      th.th-off, td.off .p-lbl { color: #777; }
+      header.top .sub, .arrow, .chip-off, td.badge-off,
+      th.th-off { color: #888; }
+      td.off, td.off .p-lbl { color: #555; }
       .preset-card {
         background: #fff; border: 1px solid #bbb; page-break-inside: avoid;
       }
