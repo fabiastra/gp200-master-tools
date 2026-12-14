@@ -82,6 +82,7 @@ gp200 summary --dir ~/Music/Valeton/updated --format all
 
 # Export plain text only with a custom filename
 gp200 summary --dir ./my_patches --out ./mobile_cheatsheet.txt --format txt
+
 ```
 
 > **Printing to PDF:** Open the `.html` file in your browser and press `Cmd + P` (macOS) or `Ctrl + P` (Linux) → *Save as PDF*. Print styling is pre-configured for **A4 landscape**, hides the Table of Contents and back-to-top buttons, and avoids splitting preset cards across page breaks.
@@ -93,7 +94,7 @@ gp200 summary --dir ./my_patches --out ./mobile_cheatsheet.txt --format txt
 Applies all rules declared in `config.toml` (base blocks, fixed EQ, `Patch Vol`, `FX Loop`, `CTRLs`, and `EXP` bounds) non-destructively and writes updated `.prst` files into `output_dir`.
 
 | Flag | Type / Values | Default | Description |
-| :--- | :--- | :--- | :--- |
+| --- | --- | --- | --- |
 | `--dir PATH` | Directory | `paths.presets_dir` | Source `.prst` directory. |
 | `--out-dir PATH` | Directory | `paths.output_dir` | Non-destructive output directory. |
 | `--config PATH` | File | `./config.toml` | Alternative TOML rule file. |
@@ -114,6 +115,7 @@ gp200 sync --config ./live_gig.toml
 
 # Dump current Bank 01 parameters as an [overrides] TOML snippet
 gp200 sync --dump-masters --source-bank 1
+
 ```
 
 > **Naming convention:** `gp200 sync` identifies bank and channel from the filename prefix `XX-Y` (e.g., `01-A Clean.prst`, `64-D Oct Synth.prst`). Files without that prefix are ignored during sync.
@@ -127,7 +129,7 @@ Downloads presets directly from GP-200 flash memory over USB-MIDI SysEx, reconst
 > **Prerequisite:** Install the optional MIDI extra (`pip install -e ".[midi]"`) and **close the official GP-200 Editor** before running.
 
 | Flag | Type / Values | Default | Description |
-| :--- | :--- | :--- | :--- |
+| --- | --- | --- | --- |
 | `--banks SPEC` | e.g. `1-5,64` | `midi.pull_banks` | Bank numbers or ranges to pull (each bank pulls channels `A–D`). |
 | `--slots SPEC` | e.g. `01-A,08-A,64-D` | — | Specific slots to pull (can be combined with `--banks`). |
 | `--out-dir PATH` | Directory | `paths.pull_dir` | Directory where pulled `.prst` files are saved. |
@@ -148,6 +150,7 @@ gp200 pull --slots 01-A,64-D --out-dir /tmp/gp200_check
 
 # Pull configured pull_banks without generating HTML
 gp200 pull --no-summary
+
 ```
 
 ---
@@ -158,14 +161,18 @@ Writes `.prst` files directly to GP-200 flash memory over USB-MIDI SysEx (`0x12`
 
 > **Warning:** Some GP-200 firmware versions can exhibit erratic `EXP`/`MOD`/`PRE` parameter remapping during batch flash writes (both over SysEx and in the official Editor's bulk import). Always back up your unit first, list sensitive patches in `midi.skip_upload`, or import generated `.prst` files manually one by one in the official GP-200 Editor.
 
+> **Important note on `--clear` and `--backup`:** Backups are **disabled by default** (`--backup` is `false`). Passing `--clear` wipes target slots without backing up the unit first. Always include `--backup` (e.g. `gp200 upload --all --backup --clear`) whenever you want a timestamped `99_backup` copy saved inside `paths.backup_dir`.
+
 | Flag | Type / Values | Default | Description |
-| :--- | :--- | :--- | :--- |
+| --- | --- | --- | --- |
 | `--dir PATH` | Directory | `paths.output_dir` | Folder containing `.prst` files to upload. |
 | `--config PATH` | File | `./config.toml` | Alternative configuration file. |
 | `--slot CODE` | `01-A`..`64-D` | `midi.test_slot` (`08-A`) | Single destination slot when `--all` is not set. |
 | `--preset CODE` | `01-A`..`64-D` | same as `--slot` | Local source patch to write into `--slot` (e.g., send `01-A` to test slot `08-A`). |
 | `--all` | Flag | `false` | Upload all `XX-Y` presets to their matching slots (skipping `midi.skip_upload`). |
-| `--clear` | Flag | `false` | Pre-upload safety flow: backs up the unit into a timestamped `99_backup YYYY-MM-DD HH-MM-SS` folder, wipes target slots (`It's GP-200`), then uploads the new files. |
+| `--backup` | Flag | `false` | Back up current GP-200 patches into a timestamped `99_backup YYYY-MM-DD_HH-MM-SS` folder inside `paths.backup_dir` before uploading. |
+| `--backup-dir PATH` | Directory | `paths.backup_dir` | Parent folder used by `--backup`. |
+| `--clear` | Flag | `false` | Wipe target slots (`It's GP-200`) before uploading. Does **not** create a backup unless `--backup` is also passed. |
 | `--pull` | Flag | `false` | After upload finishes, pauses so you can power-cycle the GP-200, then pulls uploaded slots back and generates an HTML summary. |
 | `--pull-dir PATH` | Directory | `paths.pull_dir` | Destination folder used with `--pull`. |
 | `--no-summary` | Flag | `false` | Skip HTML generation when using `--pull`. |
@@ -189,10 +196,11 @@ gp200 upload --all --dry-run
 gp200 upload --slot 08-A --preset 01-A
 
 # 4. Full batch upload with backup, pre-clear wipe, and post-reboot pull
-gp200 upload --all --clear --pull
+gp200 upload --all --backup --clear --pull
 
 # 5. Monitor incoming SysEx packets for 10 seconds
 gp200 upload --sniff 10
+
 ```
 
 ---
@@ -218,6 +226,8 @@ Defines default folders (`~` expands to your home directory).
 presets_dir = "~/Music/Valeton/01_base"        # Read-only source presets
 output_dir  = "~/Music/Valeton/02_atualizados" # `gp200 sync` output & default `upload` input
 pull_dir    = "~/Music/Valeton/03_da_gp200"    # `gp200 pull` output
+backup_dir  = "~/Music/Valeton"                # Parent folder for `99_backup YYYY-MM-DD_HH-MM-SS`
+
 ```
 
 ---
@@ -227,7 +237,7 @@ pull_dir    = "~/Music/Valeton/03_da_gp200"    # `gp200 pull` output
 You can declare as many `[[rules]]` tables as needed. Each rule picks a source and propagates blocks/levels to specific banks or patches.
 
 | Key | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
+| --- | --- | --- | --- |
 | `name` | String | `"Rule N"` | Display label printed in the `gp200 sync` report. |
 | `source` | String | `"bank:01"` | Source selector: `"bank:01"` matches channel-to-channel (`01-A → XX-A`, `01-B → XX-B`, etc.); `"01-A"` uses that single patch as the template. |
 | `target_banks` | List of ints | `[]` | Bank numbers targeted by this rule (e.g. `[2, 3, 4]`). |
@@ -262,6 +272,7 @@ block_sources = { EQ = "config" }
 patch_vol = false
 fx_loop = true
 include_source = false
+
 ```
 
 ---
@@ -271,7 +282,7 @@ include_source = false
 Define a module's model and parameters directly in `config.toml` without relying on a master `.prst`. Triggered by `block_sources = { EQ = "config" }` (or automatically when `enabled = true` and no other `block_sources` entry overrides that slot).
 
 | Key | Type | Description |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | `enabled` | Bool | Enable or disable applying this fixed block (default `true`). |
 | `model` | String (optional) | Exact model name as defined in `src/gp200/effects.py` (e.g. `"Guitar EQ 1"`). |
 | `user_ir` | Int (optional, `CAB` only) | User IR slot number (`1..20`) when used in `[fixed_blocks.CAB]`. |
@@ -289,6 +300,7 @@ model = "Guitar EQ 1"
 "1.6kHz" = -2
 "4kHz" = -6
 Vol = 74
+
 ```
 
 ---
@@ -298,7 +310,7 @@ Vol = 74
 Swaps or rotates existing `CTRL 1–8` assignments **simultaneously**, preserving complex multi-block scenes already saved in each preset.
 
 | Key | Type | Description |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | `enabled` | Bool | **Keep `false` during routine syncs!** Only enable for a one-time migration so slots are not rotated twice. |
 | `moves` | List of strings | Move specs formatted as `"SRC -> DST"` (e.g. `["5 -> 1", "1 -> 6", "6 -> 5"]`). Any source slot not also listed as a destination is cleared. |
 | `target_banks` | List of ints | Target banks (if both `target_banks` and `target_patches` are empty, applies to all presets). |
@@ -312,7 +324,7 @@ Swaps or rotates existing `CTRL 1–8` assignments **simultaneously**, preservin
 Assigns explicit footswitch layouts for `CTRL 1–8` or copies them from a master patch/bank.
 
 | Key | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
+| --- | --- | --- | --- |
 | `name` | String | `"CTRL Rule N"` | Rule name in the sync report. |
 | `source` | String (optional) | — | Copy `ctrls` from `"bank:01"` or `"01-A"`. |
 | `ctrls` | List of ints (`1..8`) | `[1, 2, 3, 4, 5, 6]` | Which `CTRL` numbers to copy when `source` is set. |
@@ -331,6 +343,7 @@ name = "CTRL Layout — Channels A & B"
 target_banks = [1, 2, 3, 4]
 target_channels = ["A", "B"]
 assignments = { "1" = ["PRE"], "2" = ["DST"], "3" = ["DLY"], "4" = ["MOD"], "5" = ["RVB"], "6" = ["EQ", "VOL"] }
+
 ```
 
 ---
@@ -340,7 +353,7 @@ assignments = { "1" = ["PRE"], "2" = ["DST"], "3" = ["DLY"], "4" = ["MOD"], "5" 
 Standardizes target parameters and `min`/`max` sweep bounds across the 3 internal slots of `EXP 1A`, `EXP 1B`, or `EXP 2`.
 
 | Key | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
+| --- | --- | --- | --- |
 | `name` | String | `"EXP Rule N"` | Rule name in the sync report. |
 | `pedal` | String | `"EXP 1A"` | `"EXP 1A"`, `"EXP 1B"`, or `"EXP 2"`. |
 | `mode` | String | `"update"` | `"update"` modifies only existing mappings; `"merge"` updates existing mappings and fills empty slots; `"replace"` overwrites all 3 slots (clearing extras). |
@@ -350,7 +363,7 @@ Standardizes target parameters and `min`/`max` sweep bounds across the 3 interna
 Each target parameter is declared under **`[[exp_rules.targets]]`**:
 
 | Key | Accepted Values | Description |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | `block` | `"VOL"`, `"CAB"`, `"AMP"`, ... | Module controlled by the pedal. |
 | `param` | Name (`"Vol"`, `"LowCut"`) or index `0..14` | Target parameter inside that module. |
 | `min` / `max` | Number, `"master"`, or `"source"` | Fixed float (e.g. `60.0`), `"master"` (reads the synced parameter value from the target module itself), or `"source"` (copies the pedal's `min`/`max` from `source`). |
@@ -370,6 +383,7 @@ block = "VOL"
 param = "Vol"
 min = "source"
 max = "source"
+
 ```
 
 ---
@@ -396,6 +410,7 @@ preserve_different_eq_model = true # Preserve EQ when its model differs (e.g. Hy
 # Per-patch EXP pedal locks
 [exp_locks]
 "04-A" = ["EXP 1A"]
+
 ```
 
 ---
@@ -409,6 +424,7 @@ When a block (such as `AMP` or `CAB`) is synced from a master patch, the synchro
 toe_side  = ["EXP 1A"]  # Sync MAX bound only (toe-down resting position)
 heel_side = ["EXP 2"]   # Sync MIN bound only (heel-down resting position)
 ignore    = ["EXP 1B"]  # Leave this pedal untouched during block sync
+
 ```
 
 ---
@@ -424,6 +440,7 @@ patch_delay = 0.60             # Delay between presets (seconds)
 pull_banks = [1, 2, 3, 4, 5, 64]
 skip_upload = ["01-D", "04-D"] # Patches skipped by `gp200 upload --all` (still synced into output_dir!)
 # clear_template = "~/Music/Valeton/empty_slot.prst"  # Optional custom 1224-byte template for `--clear`
+
 ```
 
 ---
@@ -444,6 +461,7 @@ return = 100
 patch_vol = 68
 AMP = { Gain = 35, Vol = 50, Bass = 80, Mid = 30, Treble = 40 }
 CAB = { user_ir = 20, LowCut = 40, HighCut = 9000 }
+
 ```
 
 ---
@@ -451,20 +469,24 @@ CAB = { user_ir = 20, LowCut = 40, HighCut = 9000 }
 ## 4. Practical Recipes
 
 ### Tweak your EQ curve across every preset at once
+
 1. Edit the bands under `[fixed_blocks.EQ]` in `config.toml`.
 2. Run `gp200 sync`.
 3. Run `gp200 summary --dir <output_dir> --format all` and inspect the `.html` output.
 
 ### Update the core tone of an entire channel (e.g. Channel C)
+
 1. Edit only the master preset `01-C` on the GP-200 or Editor and save the `.prst` into `presets_dir`.
 2. Run `gp200 sync` — all `C` channels in target banks (`02-C`, `03-C`, `04-C`) inherit `DST`, `AMP`, `NR`, `CAB`, `Patch Vol`, and `FX Loop` automatically while keeping their unique `PRE`, `WAH`, `MOD`, `DLY`, and `RVB` effects intact.
 
 ### Reorganize physical footswitches without losing custom scenes
+
 1. Set `[ctrl_remap]` `enabled = true` with `moves = ["5 -> 1", "1 -> 6", "6 -> 5"]`.
 2. Run `gp200 sync` and verify the rotated `CTRLs` in the HTML summary.
 3. **Set `enabled = false` again** once you promote the synced files as your new base, so subsequent syncs do not rotate them a second time.
 
 ### Add a human-readable name for an effect shown in hex (e.g. `002F`)
+
 1. Open `src/gp200/effects.py`.
 2. Add an entry to `EFFECT_SPECS`: `(category, id): EffectSpec("Name", (("Param1", 0), ("Param2", 1)))`.
 3. If any parameter is a `0`/`1` toggle, add its parameter name to `TOGGLE_PARAMS` in `src/gp200/summary.py`.
@@ -476,4 +498,3 @@ CAB = { user_ir = 20, LowCut = 40, HighCut = 9000 }
 1. **Sync offline:** run `gp200 sync` and `gp200 summary --dir <output_dir> --format all`.
 2. **Review visually:** open `presets_summary.html` in your browser to double-check signal chains, levels, `CTRLs`, and `EXP` mappings.
 3. **Load onto the GP-200 safely:** import the generated `.prst` files from `output_dir` via the **official GP-200 Editor** (one by one for patches with complex `EXP`/`MOD`/`PRE` automations), or if testing `gp200 upload --all`, keep sensitive patches listed in `midi.skip_upload` and always back up first.
-

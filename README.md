@@ -13,7 +13,7 @@ Define your core amps, cabs, EQ curves, footswitch layouts, and expression pedal
 - **`gp200 summary`**: Decodes `.prst` files into standalone **HTML (`.html`)** (dark theme, clickable Table of Contents, color-coded active modules, stacked `CTRL` layout, `EXP` pedal cards, and print-to-PDF A4 landscape styling) or compact **plain text (`.txt`)** for mobile and terminal. Displays folder origin, signal chain order, `FX LOOP` routing (`Send`/`Return` levels and `Series`/`Parallel` mode), named effect parameters, `CTRL 1–8` footswitch assignments, and expression pedal ranges (`EXP 1A`, `EXP 1B`, `EXP 2`).
 - **`gp200 sync`**: Non-destructive, rule-based preset synchronizer driven by `config.toml`. Propagates core amp/cab/drive/gate/EQ blocks from master patches, fixed `[fixed_blocks]` curves, `Patch Vol`, `FX Loop` levels, `CTRL` layout rotations/rules, and `EXP` resting bounds (`EXP 1A max → EXP 2 min → EXP 1B max`, plus `CAB` cut alignment) while respecting per-patch locks (`[locks]`) and automatic smart protections.
 - **`gp200 pull`**: Downloads presets directly from GP-200 flash memory (`01-A` through `64-D`), reconstructs valid 1224-byte `.prst` files with updated checksums, and automatically generates an HTML summary.
-- **`gp200 upload` *(Experimental)***: Direct USB-MIDI SysEx flash uploader with 4-bit nibble framing (`0x12`), `skip_upload` exclusions, optional pre-clear backup + slot wipe (`--clear`), and post-reboot verification pull (`--pull`).
+- **`gp200 upload` *(Experimental)***: Direct USB-MIDI SysEx flash uploader with 4-bit nibble framing (`0x12`), `skip_upload` exclusions, opt-in timestamped backup (`--backup`), pre-upload slot wipe (`--clear`), and post-reboot verification pull (`--pull`).
 
 > **Note on `gp200 upload`:** Direct flash writing over SysEx is experimental. Some GP-200 firmware versions can exhibit erratic `EXP`/`MOD`/`PRE` parameter remapping during batch flash imports (both over SysEx and in the official Editor's bulk import). Always back up your unit first, or use `gp200 sync` offline and import the generated `.prst` files manually one by one in the official GP-200 Editor.
 
@@ -32,6 +32,7 @@ pip install -e .
 # Optional: include USB-MIDI SysEx pull/upload support (mido + python-rtmidi)
 pip install -e ".[midi]"
 
+
 ```
 
 ## Configuration
@@ -40,6 +41,7 @@ Copy the example configuration and adjust your local paths and rules:
 
 ```bash
 cp examples/config.example.toml config.toml
+
 
 ```
 
@@ -59,6 +61,7 @@ gp200 summary --format all
 # Explicit directory and plain-text output
 gp200 summary --dir ~/Music/Valeton/presets --out presets_summary.txt --format txt
 
+
 ```
 
 ### 2. Synchronize master blocks, fixed EQ, CTRLs, and EXP bounds (non-destructive)
@@ -68,6 +71,7 @@ gp200 sync
 
 # Inspect current master bank values as a TOML [overrides] snippet
 gp200 sync --dump-masters --source-bank 1
+
 
 ```
 
@@ -92,9 +96,12 @@ gp200 upload --dry-run
 gp200 upload --slot 08-A --preset 01-A
 
 # [Experimental] Batch upload with timestamped backup, slot clear, and post-reboot pull
-gp200 upload --all --clear --pull
+gp200 upload --all --backup --clear --pull
+
 
 ```
+
+> **Important note on `--clear` and `--backup`:** By default, `gp200 upload` does **not** create an automatic backup (`--backup` is off by default). The `--clear` flag only wipes target slots before writing — if you want a timestamped backup (`99_backup YYYY-MM-DD_HH-MM-SS` inside `paths.backup_dir`) before clearing or overwriting, pass `--backup` explicitly (e.g. `gp200 upload --all --backup --clear`).
 
 ## `.prst` Binary Format Notes
 
@@ -108,6 +115,7 @@ gp200 upload --all --clear --pull
 pip install -e ".[dev,midi]"
 ruff check src/ tests/
 pytest -v
+
 
 ```
 
