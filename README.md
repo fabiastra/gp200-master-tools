@@ -1,15 +1,15 @@
-# GP200 Master Tools
+# valeton-gp200-tools
 
 *Read in [English](README.md).*
 
-Ferramentas de linha de comando orientadas a presets e blocos mestres para inspecionar, sincronizar, baixar e enviar (experimental) presets `.prst` da **Valeton GP-200** no macOS e Linux.
+Ferramentas de linha de comando para inspecionar, sincronizar, baixar e enviar (experimental) presets `.prst` da **Valeton GP-200** no macOS e Linux.
 
-Defina seus amplificadores, gabinetes, curvas de EQ, layouts de footswitch e posições de repouso dos pedais de expressão uma única vez em presets mestres ou no `config.toml`, e propague tudo de forma limpa pelos demais bancos. O núcleo de leitura binária, exportação multi-formato e sincronização usa apenas a biblioteca padrão do Python 3.11+ (sem dependências externas). A comunicação bidirecional via USB-MIDI SysEx é habilitada pelo extra opcional `[midi]`.
+O núcleo de leitura binária, exportação multi-formato e sincronização usa apenas a biblioteca padrão do Python 3.11+ (sem dependências externas). A comunicação bidirecional via USB-MIDI SysEx é habilitada pelo extra opcional `[midi]`.
 
 ## Recursos
 
 - **`gp200 summary`**: Converte arquivos `.prst` em **Markdown (`.md`)**, **HTML autônomo (`.html`)** (tema escuro e impressão/PDF em A4 paisagem) ou **texto puro (`.txt`)** compacto para celular/terminal. Exibe pasta de origem, ordem da cadeia de sinal (blocos ativos em maiúsculo e negrito), roteamento do `FX LOOP` (`Send`/`Return` e modo `Series`/`Parallel`), parâmetros nomeados de cada efeito, atribuições `CTRL 1–8` e faixas dos pedais de expressão (`EXP 1A`, `EXP 1B`, `EXP 2`).
-- **`gp200 sync`**: Sincronizador não-destrutivo guiado por regras em `config.toml`. Propaga blocos-base (`DST`, `AMP`, `NR`, `CAB`, `EQ`) a partir de patches mestres, blocos fixos (`[fixed_blocks]`), `Patch Vol`, níveis do `FX Loop`, permutações/regras de `CTRL` e limites de repouso de `EXP` (`EXP 1A max → EXP 2 min → EXP 1B max` e alinhamento de cortes do `CAB`) respeitando travas (`[locks]`) e proteções automáticas.
+- **`gp200 sync`**: Sincronizador não-destrutivo guiado por regras em `config.toml`. Propaga blocos-base (`DST`, `AMP`, `NR`, `CAB`, `EQ`), blocos fixos (`[fixed_blocks]`), `Patch Vol`, níveis do `FX Loop`, permutações/regras de `CTRL` e limites de repouso de `EXP` (`EXP 1A max → EXP 2 min → EXP 1B max` e alinhamento de cortes do `CAB`) respeitando travas (`[locks]`) e proteções automáticas.
 - **`gp200 pull`**: Baixa presets diretamente da memória flash da GP-200 (`01-A` a `64-D`), reconstrói arquivos `.prst` válidos de 1224 bytes com checksum atualizado e gera automaticamente o resumo em Markdown.
 - **`gp200 upload` *(Experimental)***: Envio direto para a memória flash da GP-200 via USB-MIDI SysEx com codificação em *nibbles* (`0x12`), lista de exclusão (`skip_upload`), backup com data/hora + limpeza prévia de slots (`--clear`) e captura pós-reinicialização (`--pull`).
 
@@ -18,8 +18,8 @@ Defina seus amplificadores, gabinetes, curvas de EQ, layouts de footswitch e pos
 ## Instalação
 
 ```bash
-git clone [https://github.com/fabiastra/gp200-master-tools.git](https://github.com/fabiastra/gp200-master-tools.git)
-cd gp200-master-tools
+git clone [https://github.com/](https://github.com/)<seu-usuario>/valeton-gp200-tools.git
+cd valeton-gp200-tools
 
 python3 -m venv .venv
 source .venv/bin/activate
@@ -59,7 +59,7 @@ gp200 summary --dir ~/Music/Valeton/presets --out presets_resumo.html --format h
 
 ```
 
-### 2. Sincronizar blocos mestres, EQ fixo, CTRLs e pedais EXP (não-destrutivo)
+### 2. Sincronizar blocos-base, EQ fixo, CTRLs e pedais EXP (não-destrutivo)
 
 ```bash
 gp200 sync
@@ -112,4 +112,3 @@ pytest -v
 ## Licença
 
 MIT — veja [LICENSE](https://www.google.com/search?q=LICENSE).
-
