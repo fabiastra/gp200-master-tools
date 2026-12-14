@@ -1,0 +1,127 @@
+# GP200 Master Tools — Example Configuration
+# Copy this file to `config.toml` in the repository root and adjust your paths.
+
+[paths]
+presets_dir = "~/Music/Valeton/presets"
+output_dir = "~/Music/Valeton/presets/updated"
+pull_dir = "~/Music/Valeton/presets/from_gp200"
+
+# 1. Effect blocks & levels synchronization
+[[rules]]
+name = "Main Banks (02-04)"
+source = "bank:01"
+target_banks = [2, 3, 4]
+blocks = ["DST", "AMP", "NR", "CAB", "EQ"]
+block_sources = { EQ = "config" }
+patch_vol = true
+fx_loop = true
+include_source = true
+
+[[rules]]
+name = "Experimental Bank 05"
+source = "01-A"
+target_banks = [5]
+exclude_patches = ["05-B"]
+blocks = ["AMP", "CAB", "EQ"]
+block_sources = { EQ = "config" }
+patch_vol = false
+fx_loop = false
+include_source = false
+
+# Fixed block defined directly in config.toml (used when block_sources.<SLOT> = "config")
+[fixed_blocks.EQ]
+enabled = true
+model = "Guitar EQ 1"
+"125Hz" = -7
+"400Hz" = -5
+"800Hz" = 0
+"1.6kHz" = -1
+"4kHz" = -5
+Vol = 70
+
+# 2. One-time CTRL layout migration (swap / rotate without losing scenes)
+# Keep enabled = false during normal syncs to avoid rotating twice!
+[ctrl_remap]
+enabled = false
+moves = ["5 -> 1", "1 -> 6", "6 -> 5"]
+target_banks = [1, 2, 3, 4, 5, 6]
+target_patches = ["64-A", "64-C"]
+exclude_patches = []
+
+# 3. Declarative CTRL rules (explicit by channel OR copied from a master)
+[[ctrl_rules]]
+name = "CTRL Layout — Channels A & B"
+target_banks = [1, 2, 3, 4]
+target_channels = ["A", "B"]
+target_patches = ["64-A"]
+exclude_patches = []
+assignments = { "1" = ["PRE"], "2" = ["DST"], "3" = ["DLY"], "4" = ["MOD"], "5" = ["RVB"], "6" = ["EQ", "VOL"] }
+
+[[ctrl_rules]]
+name = "CTRL Layout — Channels C & D"
+target_banks = [1, 2, 3, 4]
+target_channels = ["C", "D"]
+target_patches = ["64-C"]
+exclude_patches = []
+assignments = { "1" = ["PRE"], "2" = ["DST"], "3" = ["DLY", "RVB"], "4" = ["MOD"], "5" = ["NR"], "6" = ["EQ", "VOL"] }
+
+# 4. Expression pedal standardization (EXP 1A: VOL + CAB LowCut/HighCut)
+[[exp_rules]]
+name = "EXP 1A Volume + CAB Containment"
+pedal = "EXP 1A"
+mode = "update"  # "update" modifies existing mappings; "merge" also fills empty slots; "replace" overwrites all 3
+target_banks = [1, 2, 3, 4]
+target_patches = ["64-A", "64-C"]
+exclude_patches = []
+
+[[exp_rules.targets]]
+block = "VOL"
+param = "Vol"
+min = 60.0
+max = 100.0
+
+[[exp_rules.targets]]
+block = "CAB"
+param = "LowCut"
+min = 200.0
+max = "master"
+
+[[exp_rules.targets]]
+block = "CAB"
+param = "HighCut"
+min = 3500.0
+max = "master"
+
+# 5. Locks & smart protections
+[locks]
+# "03-B" = ["NR"]
+
+[locks.auto]
+preserve_auto_swell = true
+preserve_native_cab_banks = [5]
+preserve_different_eq_model = true
+
+[ctrl_locks]
+# "04-C" = [1]
+
+[exp_locks]
+# "04-A" = ["EXP 1A"]
+
+[exp]
+toe_side = ["EXP 1A"]
+heel_side = ["EXP 2"]
+ignore = ["EXP 1B"]
+
+[midi]
+port_hint = "GP-200"
+test_slot = "08-A"
+chunk_delay = 0.06
+patch_delay = 0.60
+pull_banks = [1, 2, 3, 4, 5, 64]
+# Patches skipped during `gp200 upload --all` (still synced into output_dir)
+skip_upload = []
+# Optional custom empty 1224-byte .prst template used by `gp200 upload --clear`
+# clear_template = "~/Music/Valeton/empty_slot.prst"
+
+[overrides]
+enabled = false

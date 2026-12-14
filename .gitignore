@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+
+# macOS / Linux
+.DS_Store
+.AppleDouble
+.LSOverride
+*~
+
+# Local configuration, scripts, snapshots & personal presets
+*.prst
+atualizados/
+config.toml
+copiar_complicados.sh
+da_gp200/
+diagnostico_prst.py
+diff_*.txt
+diff_completo.py
+dump_project.sh
+from_gp200/
+my_run_all.sh
+my_summary.sh
+output/
+presets_resumo.html
+presets_resumo.md
+presets_resumo.txt
+presets_summary.html
+presets_summary.md
+presets_summary.txt
+project_dump*.md
+updated/
