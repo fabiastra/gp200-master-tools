@@ -1,106 +1,106 @@
-# valeton-gp200-tools
+# GP200 Master Tools
 
-*Read in [English](README.md).*
+*Leia em [Português (Brasil)](README.pt-BR.md).*
 
-Ferramentas de linha de comando para inspecionar, sincronizar, baixar e enviar (experimental) presets `.prst` da **Valeton GP-200** no macOS e Linux.
+Master-driven command-line tools to inspect, synchronize, pull, and experimentally upload **Valeton GP-200** `.prst` presets on macOS and Linux.
 
-O núcleo de leitura binária, exportação multi-formato e sincronização usa apenas a biblioteca padrão do Python 3.11+ (sem dependências externas). A comunicação bidirecional via USB-MIDI SysEx é habilitada pelo extra opcional `[midi]`.
+Define your core amps, cabs, EQ curves, footswitch layouts, and expression pedal resting bounds once in master presets or `config.toml`, and propagate them cleanly across your entire bank library. The core binary parser, multi-format summary exporter, and preset synchronizer run on the Python 3.11+ standard library with zero external runtime dependencies. Optional bi-directional USB-MIDI SysEx support is provided via `[midi]`.
 
-## Recursos
+## Features
 
-- **`gp200 summary`**: Converte arquivos `.prst` em **Markdown (`.md`)**, **HTML autônomo (`.html`)** (tema escuro e impressão/PDF em A4 paisagem) ou **texto puro (`.txt`)** compacto para celular/terminal. Exibe pasta de origem, ordem da cadeia de sinal (blocos ativos em maiúsculo e negrito), roteamento do `FX LOOP` (`Send`/`Return` e modo `Series`/`Parallel`), parâmetros nomeados de cada efeito, atribuições `CTRL 1–8` e faixas dos pedais de expressão (`EXP 1A`, `EXP 1B`, `EXP 2`).
-- **`gp200 sync`**: Sincronizador não-destrutivo guiado por regras em `config.toml`. Propaga blocos-base (`DST`, `AMP`, `NR`, `CAB`, `EQ`), blocos fixos (`[fixed_blocks]`), `Patch Vol`, níveis do `FX Loop`, permutações/regras de `CTRL` e limites de repouso de `EXP` (`EXP 1A max → EXP 2 min → EXP 1B max` e alinhamento de cortes do `CAB`) respeitando travas (`[locks]`) e proteções automáticas.
-- **`gp200 pull`**: Baixa presets diretamente da memória flash da GP-200 (`01-A` a `64-D`), reconstrói arquivos `.prst` válidos de 1224 bytes com checksum atualizado e gera automaticamente o resumo em Markdown.
-- **`gp200 upload` *(Experimental)***: Envio direto para a memória flash da GP-200 via USB-MIDI SysEx com codificação em *nibbles* (`0x12`), lista de exclusão (`skip_upload`), backup com data/hora + limpeza prévia de slots (`--clear`) e captura pós-reinicialização (`--pull`).
+- **`gp200 summary`**: Decodes `.prst` files into **Markdown (`.md`)**, standalone **HTML (`.html`)** (dark theme + print-to-PDF A4 landscape layout), or compact **plain text (`.txt`)**. Displays folder origin, signal chain order (active modules in bold uppercase), `FX LOOP` routing (`Send`/`Return` levels and `Series`/`Parallel` mode), named effect parameters, `CTRL 1–8` footswitch assignments, and expression pedal ranges (`EXP 1A`, `EXP 1B`, `EXP 2`).
+- **`gp200 sync`**: Non-destructive, rule-based preset synchronizer driven by `config.toml`. Propagates core amp/cab/drive/gate/EQ blocks from master patches, fixed `[fixed_blocks]` curves, `Patch Vol`, `FX Loop` levels, `CTRL` layout rotations/rules, and `EXP` resting bounds (`EXP 1A max → EXP 2 min → EXP 1B max`, plus `CAB` cut alignment) while respecting per-patch locks (`[locks]`) and automatic smart protections.
+- **`gp200 pull`**: Downloads presets directly from GP-200 flash memory (`01-A` through `64-D`), reconstructs valid 1224-byte `.prst` files with updated checksums, and automatically generates a Markdown summary.
+- **`gp200 upload` *(Experimental)***: Direct USB-MIDI SysEx flash uploader with 4-bit nibble framing (`0x12`), `skip_upload` exclusions, optional pre-clear backup + slot wipe (`--clear`), and post-reboot verification pull (`--pull`).
 
-> **Aviso sobre o `gp200 upload`:** A escrita direta na flash via SysEx é um recurso experimental. Algumas versões de firmware da GP-200 apresentam remapeamento errático de parâmetros de `EXP`/`MOD`/`PRE` em importações em lote (tanto via SysEx quanto no *bulk import* do Editor oficial). Sempre faça backup antes, ou use o `gp200 sync` offline e importe os `.prst` gerados manualmente um a um pelo GP-200 Editor oficial.
+> **Note on `gp200 upload`:** Direct flash writing over SysEx is experimental. Some GP-200 firmware versions can exhibit erratic `EXP`/`MOD`/`PRE` parameter remapping during batch flash imports (both over SysEx and in the official Editor's bulk import). Always back up your unit first, or use `gp200 sync` offline and import the generated `.prst` files manually one by one in the official GP-200 Editor.
 
-## Instalação
+## Installation
 
 ```bash
-git clone [https://github.com/](https://github.com/)<seu-usuario>/valeton-gp200-tools.git
-cd valeton-gp200-tools
+git clone [https://github.com/fabiastra/gp200-master-tools.git](https://github.com/fabiastra/gp200-master-tools.git)
+cd gp200-master-tools
 
 python3 -m venv .venv
 source .venv/bin/activate
 
-# Núcleo CLI (summary + sync, sem dependências externas)
+# Core CLI (summary + sync, zero third-party dependencies)
 pip install -e .
 
-# Opcional: suporte a leitura e envio USB-MIDI SysEx (mido + python-rtmidi)
+# Optional: include USB-MIDI SysEx pull/upload support (mido + python-rtmidi)
 pip install -e ".[midi]"
 
 ```
 
-## Configuração
+## Configuration
 
-Copie o arquivo de exemplo e ajuste os caminhos e regras locais:
+Copy the example configuration and adjust your local paths and rules:
 
 ```bash
 cp examples/config.example.toml config.toml
 
 ```
 
-O arquivo `config.toml` é ignorado pelo `.gitignore` para manter caminhos pessoais, travas e arquivos `.prst` fora do repositório.
+`config.toml` is ignored by `.gitignore` so personal paths, locks, and `.prst` backups stay local.
 
-## Uso
+## Usage
 
-### 1. Gerar resumos dos presets (Markdown, HTML, TXT)
+### 1. Export preset summaries (Markdown, HTML, TXT)
 
 ```bash
-# Resumo padrão em Markdown
+# Default Markdown summary
 gp200 summary
 
-# Gerar os três formatos (.md, .html e .txt) de uma vez
+# Export all formats (.md, .html, .txt) at once
 gp200 summary --format all
 
-# Informando diretório e formato explicitamente
-gp200 summary --dir ~/Music/Valeton/presets --out presets_resumo.html --format html
+# Explicit directory and output file
+gp200 summary --dir ~/Music/Valeton/presets --out presets_summary.html --format html
 
 ```
 
-### 2. Sincronizar blocos-base, EQ fixo, CTRLs e pedais EXP (não-destrutivo)
+### 2. Synchronize master blocks, fixed EQ, CTRLs, and EXP bounds (non-destructive)
 
 ```bash
 gp200 sync
 
-# Exibir os parâmetros atuais do banco mestre em formato TOML [overrides]
+# Inspect current master bank values as a TOML [overrides] snippet
 gp200 sync --dump-masters --source-bank 1
 
 ```
 
-Os arquivos sincronizados são sempre gravados em `output_dir` com checksum recalculado; os `.prst` originais nunca são alterados.
+Updated files are always written to `output_dir` with recalculated checksums; original `.prst` files are never modified in place.
 
-### 3. Baixar e enviar presets via USB-MIDI SysEx
+### 3. Pull and upload presets over USB-MIDI SysEx
 
-Feche o **GP-200 Editor** oficial antes de abrir a porta USB-MIDI.
+Close the official **GP-200 Editor** before opening the USB-MIDI port.
 
 ```bash
-# Listar portas MIDI disponíveis (macOS CoreMIDI / Linux ALSA)
+# List detected MIDI ports (macOS CoreMIDI / Linux ALSA)
 gp200 upload --list-ports
 
-# Baixar bancos ou slots específicos da GP-200 para pull_dir + resumo Markdown
+# Pull specific banks or slots from GP-200 flash into pull_dir + Markdown summary
 gp200 pull --banks 1-5,64
 gp200 pull --slots 01-A,08-A,64-D
 
-# [Experimental] Validar checksums e pacotes SysEx sem abrir portas MIDI
+# [Experimental] Validate checksums and SysEx framing without sending MIDI data
 gp200 upload --dry-run
 
-# [Experimental] Teste seguro em slot único (grava no slot 08-A)
+# [Experimental] Safe single-slot test (writes to slot 08-A)
 gp200 upload --slot 08-A --preset 01-A
 
-# [Experimental] Envio em lote com backup com data/hora, limpeza de slots e pull pós-reboot
+# [Experimental] Batch upload with timestamped backup, slot clear, and post-reboot pull
 gp200 upload --all --clear --pull
 
 ```
 
-## Notas sobre o Formato Binário `.prst`
+## `.prst` Binary Format Notes
 
-* **Checksum**: Os 2 bytes finais armazenam a soma de 16 bits em big-endian de todos os bytes anteriores (`struct.pack(">H", sum(buf[:-2]) & 0xFFFF)`).
-* **Máscara de `CTRL 1–8**`: Apenas os bits `0..10` (`mask & 0x07FF`) representam os 11 slots de efeito (`PRE` a `VOL`). Os bits `11..15` podem conter lixo de memória e são filtrados.
-* **Pedais de Expressão**: Os valores de repouso do mestre seguem a prioridade (`EXP 1A` ponta/`MAX` → `EXP 2` calcanhar/`MIN` → `EXP 1B` ponta/`MAX`), mantendo os destinos alinhados sem sobrescrever o extremo de efeito.
+* **Checksum**: Trailing 2 bytes store the big-endian 16-bit sum of all preceding bytes (`struct.pack(">H", sum(buf[:-2]) & 0xFFFF)`).
+* **`CTRL 1–8` Bitmask**: Only bits `0..10` (`mask & 0x07FF`) correspond to the 11 effect slots (`PRE` through `VOL`). Bits `11..15` may contain uninitialized memory flags and are masked out.
+* **Expression Pedals**: Master resting values are resolved by priority (`EXP 1A` toe-down `MAX` → `EXP 2` heel-down `MIN` → `EXP 1B` toe-down `MAX`), keeping synced targets aligned without overwriting active sweep extremes.
 
-## Desenvolvimento
+## Development
 
 ```bash
 pip install -e ".[dev,midi]"
@@ -109,6 +109,7 @@ pytest -v
 
 ```
 
-## Licença
+## License
 
-MIT — veja [LICENSE](https://www.google.com/search?q=LICENSE).
+MIT — see [LICENSE](https://www.google.com/search?q=LICENSE).
+

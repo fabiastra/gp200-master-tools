@@ -1,5 +1,6 @@
-"""Multi-format summary generator (Markdown, HTML, TXT) for GP-200 presets."""
+"""Multi-format summary generator (HTML and TXT) for GP-200 presets."""
 
+import re
 from datetime import datetime
 from html import escape
 from pathlib import Path
@@ -16,7 +17,13 @@ from gp200.prst import PresetData, parse_preset_file
 
 SEND_ICON = "⤴️"
 RETURN_ICON = "⤵️"
-SUPPORTED_FORMATS = ("md", "html", "txt")
+SUPPORTED_FORMATS = ("html", "txt")
+PRESET_CODE_RE = re.compile(r"^(\d{2}-[A-Da-d])\s+(.+)$")
+EXP_PEDAL_CLASSES: dict[str, str] = {
+  "EXP 1A": "exp-1a",
+  "EXP 1B": "exp-1b",
+  "EXP 2": "exp-2",
+}
 
 
 def format_number(val: float) -> str:
@@ -33,6 +40,20 @@ def format_display_path(path: Path) -> str:
     return f"~/{resolved.relative_to(Path.home()).as_posix()}"
   except ValueError:
     return resolved.as_posix()
+
+
+def _make_anchor_id(index: int, stem: str) -> str:
+  """Build a deterministic HTML anchor ID for a preset card."""
+  slug = re.sub(r"[^a-z0-9]+", "-", stem.lower()).strip("-")
+  return f"p{index:02d}-{slug}" if slug else f"p{index:02d}"
+
+
+def _split_preset_label(stem: str) -> tuple[str, str]:
+  """Split '01-A Limpinho' into ('01-A', 'Limpinho'), or ('', stem)."""
+  match = PRESET_CODE_RE.match(stem.strip())
+  if match:
+    return match.group(1).upper(), match.group(2).strip()
+  return "", stem
 
 
 def extract_module_params(
@@ -126,13 +147,18 @@ def _collect_preset_view(preset: PresetData) -> dict:
     })
 
   ctrls: list[tuple[str, str]] = []
+  ctrl_items: list[tuple[int, list[str]]] = []
   for ctrl in preset.ctrl_assignments:
-    targets = " + ".join(
-      SLOT_NAMES.get(sid, f"S{sid:02d}") for sid in ctrl.slot_ids
-    )
-    ctrls.append((f"CTRL {ctrl.ctrl_num}", targets))
+    slot_labels = [SLOT_NAMES.get(sid, f"S{sid:02d}") for sid in ctrl.slot_ids]
+    ctrls.append((f"CTRL {ctrl.ctrl_num}", " + ".join(slot_labels)))
+    ctrl_items.append((ctrl.ctrl_num, slot_labels))
 
   exp_grouped: dict[str, list[tuple[str, str, str]]] = {
+    "EXP 1A": [],
+    "EXP 1B": [],
+    "EXP 2": [],
+  }
+  exp_items: dict[str, list[tuple[str, str, str, str]]] = {
     "EXP 1A": [],
     "EXP 1B": [],
     "EXP 2": [],
@@ -156,6 +182,9 @@ def _collect_preset_view(preset: PresetData) -> dict:
     exp_grouped.setdefault(exp.exp_label, []).append(
       (exp.slot_name, p_label, f"{min_out} → {max_out}")
     )
+    exp_items.setdefault(exp.exp_label, []).append(
+      (exp.slot_name, p_label, min_out, max_out)
+    )
 
   return {
     "stem": stem,
@@ -167,104 +196,11 @@ def _collect_preset_view(preset: PresetData) -> dict:
     "chain_tokens": chain_tokens,
     "modules": ordered_mods,
     "ctrls": ctrls,
+    "ctrl_items": ctrl_items,
     "exp": exp_grouped,
+    "exp_items": exp_items,
     "author": preset.author,
   }
-
-
-def format_chain_line(preset: PresetData) -> str:
-  """Format Markdown signal chain: ON in bold UPPERCASE, OFF in lowercase."""
-  view = _collect_preset_view(preset)
-  tokens: list[str] = []
-  for tok in view["chain_tokens"]:
-    if tok["kind"] in ("send", "return"):
-      tokens.append(tok["label"])
-    elif tok["enabled"]:
-      tokens.append(f"**`{tok['label']}`**")
-    else:
-      tokens.append(f"`{tok['label']}`")
-  return " → ".join(tokens)
-
-
-def render_preset_markdown(preset: PresetData) -> str:
-  """Render one preset into the clean, compact Markdown card layout."""
-  v = _collect_preset_view(preset)
-  lines: list[str] = [
-    f"## {v['stem']}\n",
-    f"**Patch Vol:** {v['patch_vol']} | **BPM:** {v['bpm']}  \n",
-  ]
-
-  if v["fx_mode"] is not None:
-    lines.append(
-      rf"**FX Loop:** {v['fx_mode']}$\;\;$|$\;\;$"
-      rf"**Send** {SEND_ICON}: {v['fx_send']}$\;\;$|$\;\;$"
-      rf"**Return** {RETURN_ICON}: {v['fx_return']}  " + "\n"
-    )
-
-  lines.append(f"**Chain:** {format_chain_line(preset)}\n")
-
-  mods = v["modules"]
-  if mods:
-    headers = " | ".join(m["block"] for m in mods)
-    seps = " | ".join(":---" for _ in mods)
-    lines.append(f"| {headers} |")
-    lines.append(f"| {seps} |")
-
-    model_cells = [
-      f"**{m['model']}**" if m["enabled"] else f"*{m['model']}*" for m in mods
-    ]
-    lines.append("| " + " | ".join(model_cells) + " |")
-
-    status_cells = ["**ON**" if m["enabled"] else "*OFF*" for m in mods]
-    lines.append("| " + " | ".join(status_cells) + " |")
-
-    max_params = max((len(m["params"]) for m in mods), default=0)
-    for row_idx in range(max_params):
-      row_cells: list[str] = []
-      for m in mods:
-        if row_idx < len(m["params"]):
-          lbl, val = m["params"][row_idx]
-          if m["enabled"]:
-            row_cells.append(rf"**{lbl}**<br>$\;\;\;$**{val}**")
-          else:
-            row_cells.append(rf"*{lbl}*<br>$\;\;\;$*{val}*")
-        else:
-          row_cells.append("")
-      lines.append("| " + " | ".join(row_cells) + " |")
-    lines.append("")
-
-  if v["ctrls"]:
-    lines.append("**CTRLs**\n")
-    headers = " | ".join(c[0] for c in v["ctrls"])
-    seps = " | ".join(":---" for _ in v["ctrls"])
-    vals = " | ".join(c[1] for c in v["ctrls"])
-    lines.append(f"| {headers} |")
-    lines.append(f"| {seps} |")
-    lines.append(f"| {vals} |\n")
-
-  exp_grouped = v["exp"]
-  if any(exp_grouped.values()):
-    lines.append("**Expression Pedals**\n")
-    lines.append("| EXP 1A | min→max | EXP 1B | min→max | EXP 2 | min→max |")
-    lines.append("| :--- | :--- | :--- | :--- | :--- | :--- |")
-    max_exp = max(len(items) for items in exp_grouped.values())
-    for row_idx in range(max_exp):
-      row_cells = []
-      for pedal in ("EXP 1A", "EXP 1B", "EXP 2"):
-        items = exp_grouped[pedal]
-        if row_idx < len(items):
-          slot_n, p_lbl, rng = items[row_idx]
-          row_cells.extend([f"**{slot_n}** · {p_lbl}", rng])
-        else:
-          row_cells.extend(["", ""])
-      lines.append("| " + " | ".join(row_cells) + " |")
-    lines.append("")
-
-  if v["author"]:
-    lines.append(f"*Author: {v['author']}*\n")
-
-  lines.append("---\n")
-  return "\n".join(lines)
 
 
 def render_preset_txt(preset: PresetData) -> str:
@@ -303,10 +239,18 @@ def render_preset_txt(preset: PresetData) -> str:
     else:
       lines.append(base)
 
-  if v["ctrls"]:
+  if v["ctrl_items"]:
     lines.append("-" * 72)
-    ctrl_line = "  ".join(f"{lbl}: {tgt}" for lbl, tgt in v["ctrls"])
-    lines.append(f"CTRLs    : {ctrl_line}")
+    col_w = 7
+    header = "".join(f"{num:<{col_w}}" for num, _ in v["ctrl_items"]).rstrip()
+    lines.append(f"CTRLs    :  {header}")
+    max_slots = max(len(slots) for _, slots in v["ctrl_items"])
+    for row_idx in range(max_slots):
+      row_cells = "".join(
+        f"{(slots[row_idx] if row_idx < len(slots) else ''):<{col_w}}"
+        for _, slots in v["ctrl_items"]
+      ).rstrip()
+      lines.append(f"{' ' * 12}{row_cells}")
 
   exp_grouped = v["exp"]
   if any(exp_grouped.values()):
@@ -329,7 +273,32 @@ def render_preset_txt(preset: PresetData) -> str:
   return "\n".join(lines)
 
 
-def render_preset_html(preset: PresetData) -> str:
+def _render_toc_html(entries: list[tuple[str, str]]) -> str:
+  """Render clickable Table of Contents links at the top of the HTML page."""
+  links: list[str] = []
+  for anchor_id, stem in entries:
+    code, title = _split_preset_label(stem)
+    if code:
+      label = (
+        f'<span class="toc-code">{escape(code)}</span>'
+        f'<span class="toc-name">{escape(title)}</span>'
+      )
+    else:
+      label = f'<span class="toc-name">{escape(title)}</span>'
+    links.append(
+      f'<a class="toc-item" href="#{escape(anchor_id)}">{label}</a>'
+    )
+  return (
+    '<nav class="toc" aria-label="Table of Contents">'
+    '<div class="toc-title">Presets</div>'
+    f'<div class="toc-grid">{"".join(links)}</div>'
+    "</nav>"
+  )
+
+
+def render_preset_html(
+  preset: PresetData, anchor_id: str | None = None
+) -> str:
   """Render one preset as a self-contained HTML card."""
   v = _collect_preset_view(preset)
 
@@ -356,7 +325,11 @@ def render_preset_html(preset: PresetData) -> str:
     )
 
   mods = v["modules"]
-  th_html = "".join(f"<th>{escape(m['block'])}</th>" for m in mods)
+  th_html = "".join(
+    f'<th class="{"th-on" if m["enabled"] else "th-off"}">'
+    f"{escape(m['block'])}</th>"
+    for m in mods
+  )
   model_cells = "".join(
     f'<td class="{"on" if m["enabled"] else "off"}">'
     f"{escape(m['model'])}</td>"
@@ -385,50 +358,72 @@ def render_preset_html(preset: PresetData) -> str:
     param_rows.append(f"<tr>{''.join(cells)}</tr>")
 
   ctrl_html = ""
-  if v["ctrls"]:
-    c_th = "".join(f"<th>{escape(c[0])}</th>" for c in v["ctrls"])
-    c_td = "".join(f"<td>{escape(c[1])}</td>" for c in v["ctrls"])
+  if v["ctrl_items"]:
+    c_th = "".join(f"<th>{num}</th>" for num, _ in v["ctrl_items"])
+    c_td = "".join(
+      "<td>"
+      + "".join(
+        f'<div class="ctrl-slot">{escape(slot)}</div>' for slot in slots
+      )
+      + "</td>"
+      for _, slots in v["ctrl_items"]
+    )
     ctrl_html = (
-      '<div class="sub-block"><h3>CTRLs</h3>'
-      f'<table class="compact"><thead><tr>{c_th}</tr></thead>'
+      '<div class="sub-block ctrl-block"><h3>CTRLs</h3>'
+      '<table class="compact ctrl-table">'
+      f"<thead><tr>{c_th}</tr></thead>"
       f"<tbody><tr>{c_td}</tr></tbody></table></div>"
     )
 
   exp_html = ""
-  exp_grouped = v["exp"]
-  if any(exp_grouped.values()):
-    max_exp = max(len(items) for items in exp_grouped.values())
-    e_rows: list[str] = []
-    for row_idx in range(max_exp):
-      e_cells: list[str] = []
-      for pedal in ("EXP 1A", "EXP 1B", "EXP 2"):
-        items = exp_grouped[pedal]
-        if row_idx < len(items):
-          slot_n, p_lbl, rng = items[row_idx]
-          e_cells.append(
-            f"<td><strong>{escape(slot_n)}</strong> · {escape(p_lbl)}</td>"
-            f'<td class="mono">{escape(rng)}</td>'
-          )
-        else:
-          e_cells.append("<td></td><td></td>")
-      e_rows.append(f"<tr>{''.join(e_cells)}</tr>")
+  exp_items = v["exp_items"]
+  if any(exp_items.values()):
+    pedal_cards: list[str] = []
+    for pedal in ("EXP 1A", "EXP 1B", "EXP 2"):
+      items = exp_items.get(pedal, [])
+      if not items:
+        continue
+      p_cls = EXP_PEDAL_CLASSES.get(pedal, "exp-1a")
+      rows_html: list[str] = []
+      for slot_n, p_lbl, min_v, max_v in items:
+        rows_html.append(
+          '<div class="exp-row">'
+          '<span class="exp-target">'
+          f'<span class="exp-blk">{escape(slot_n)}</span>'
+          f'<span class="exp-param">{escape(p_lbl)}</span>'
+          "</span>"
+          '<span class="exp-range mono">'
+          f"{escape(min_v)}"
+          '<span class="exp-arrow">→</span>'
+          f"{escape(max_v)}"
+          "</span></div>"
+        )
+      pedal_cards.append(
+        f'<div class="exp-card {p_cls}">'
+        f'<div class="exp-head">{escape(pedal)}</div>'
+        f'<div class="exp-body">{"".join(rows_html)}</div>'
+        "</div>"
+      )
     exp_html = (
-      '<div class="sub-block"><h3>Expression Pedals</h3>'
-      '<table class="compact"><thead><tr>'
-      "<th>EXP 1A</th><th>min→max</th>"
-      "<th>EXP 1B</th><th>min→max</th>"
-      "<th>EXP 2</th><th>min→max</th>"
-      f"</tr></thead><tbody>{''.join(e_rows)}</tbody></table></div>"
+      '<div class="sub-block exp-block"><h3>Expression Pedals</h3>'
+      f'<div class="exp-grid">{"".join(pedal_cards)}</div></div>'
     )
 
   author_html = (
-    f'<p class="author">Author: {escape(v["author"])}</p>'
+    f'<span class="author">Author: {escape(v["author"])}</span>'
     if v["author"]
-    else ""
+    else "<span></span>"
+  )
+  id_attr = f' id="{escape(anchor_id)}"' if anchor_id else ""
+  footer_html = (
+    '<div class="card-foot">'
+    f"{author_html}"
+    '<a class="back-top" href="#top">↑ Top</a>'
+    "</div>"
   )
 
   return (
-    '<section class="preset-card">'
+    f'<section class="preset-card"{id_attr}>'
     f"<h2>{escape(v['stem'])}</h2>"
     '<div class="meta">'
     f"<span><strong>Patch Vol:</strong> {v['patch_vol']}</span>"
@@ -444,7 +439,7 @@ def render_preset_html(preset: PresetData) -> str:
     f"{''.join(param_rows)}"
     "</tbody></table></div>"
     f'<div class="bottom-grid">{ctrl_html}{exp_html}</div>'
-    f"{author_html}"
+    f"{footer_html}"
     "</section>"
   )
 
@@ -454,16 +449,18 @@ def _wrap_html_document(
   display_path: str,
   preset_count: int,
   timestamp: str,
+  toc_html: str,
   cards_html: str,
 ) -> str:
   """Wrap preset cards in a responsive, print-friendly standalone HTML page."""
   css = """
     :root {
       --bg: #111317; --card: #191d24; --border: #2a313d;
-      --text: #e6ebf2; --muted: #8b95a5; --accent: #4ea1ff;
-      --on-bg: #1e293b; --off-text: #7c8594;
+      --text: #f1f5f9; --muted: #8b95a5; --accent: #4ea1ff;
+      --on-bg: #1e293b; --off-text: #5d6778; --param-lbl: #93c5fd;
     }
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0; padding: 24px; background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
@@ -471,16 +468,50 @@ def _wrap_html_document(
       font-size: 14px; line-height: 1.45;
     }
     header.top {
-      max-width: 1280px; margin: 0 auto 20px; padding-bottom: 12px;
+      max-width: 1280px; margin: 0 auto 16px; padding-bottom: 12px;
       border-bottom: 1px solid var(--border);
     }
     header.top h1 { margin: 0 0 6px; font-size: 22px; }
     header.top .sub { color: var(--muted); font-size: 13px; }
+    nav.toc {
+      max-width: 1280px; margin: 0 auto 22px; background: var(--card);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .toc-title {
+      font-size: 12px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--muted); margin-bottom: 8px;
+    }
+    .toc-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+    @media (max-width: 900px) {
+      .toc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 520px) {
+      .toc-grid { grid-template-columns: 1fr; }
+    }
+    .toc-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 9px; border-radius: 6px; text-decoration: none;
+      background: #14181f; border: 1px solid var(--border);
+      color: var(--text); font-size: 12px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .toc-item:hover { border-color: var(--accent); background: #1c2431; }
+    .toc-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--accent); font-weight: 700; flex-shrink: 0;
+    }
+    .toc-name {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
     main { max-width: 1280px; margin: 0 auto; }
     .preset-card {
       background: var(--card); border: 1px solid var(--border);
       border-radius: 10px; padding: 16px 18px; margin-bottom: 18px;
-      break-inside: avoid;
+      break-inside: avoid; scroll-margin-top: 16px;
     }
     .preset-card h2 {
       margin: 0 0 8px; font-size: 18px; color: var(--accent);
@@ -513,41 +544,104 @@ def _wrap_html_document(
       border: 1px solid var(--border); padding: 5px 7px;
       text-align: left; vertical-align: top;
     }
-    th { background: #202630; font-weight: 700; color: #cbd5e1; }
-    td.on { color: var(--text); }
-    td.off { color: var(--off-text); font-style: italic; }
-    tr.model-row td.on { font-weight: 700; }
+    th { font-weight: 700; }
+    th.th-on { background: #222b3a; color: #f8fafc; }
+    th.th-off { background: #161a21; color: var(--off-text); }
+    td.on {
+      color: var(--text); font-weight: 400; font-style: normal;
+    }
+    td.off {
+      color: var(--off-text); font-weight: 400; font-style: normal;
+    }
     td.badge-on { color: #4ade80; font-weight: 700; }
-    td.badge-off { color: var(--off-text); font-style: italic; }
-    .p-lbl { font-size: 11px; opacity: 0.85; }
+    td.badge-off {
+      color: var(--off-text); font-weight: 400; font-style: normal;
+    }
+    .p-lbl { font-size: 11px; }
+    td.on .p-lbl { color: var(--param-lbl); }
+    td.off .p-lbl { color: var(--off-text); }
     .p-val { padding-left: 8px; }
-    td.on .p-lbl, td.on .p-val { font-weight: 600; }
     .bottom-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 14px;
+      grid-template-columns: minmax(220px, 1fr) minmax(360px, 2fr);
+      gap: 14px; align-items: start;
+    }
+    @media (max-width: 780px) {
+      .bottom-grid { grid-template-columns: 1fr; }
     }
     .sub-block h3 { margin: 4px 0 6px; font-size: 13px; color: #cbd5e1; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .author {
-      margin: 6px 0 0; font-size: 12px; color: var(--muted);
-      font-style: italic;
+    .ctrl-table th, .ctrl-table td { text-align: center; }
+    .ctrl-table th { background: #202630; color: #cbd5e1; }
+    .ctrl-slot { line-height: 1.45; }
+    .exp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 8px;
     }
+    .exp-card {
+      background: #14181f; border: 1px solid var(--border);
+      border-top-width: 2px; border-radius: 7px; overflow: hidden;
+    }
+    .exp-1a { border-top-color: #4ea1ff; }
+    .exp-1b { border-top-color: #a78bfa; }
+    .exp-2 { border-top-color: #2dd4bf; }
+    .exp-head {
+      padding: 4px 8px; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.04em; background: #1d232e; color: #e2e8f0;
+      border-bottom: 1px solid var(--border);
+    }
+    .exp-body { padding: 4px 8px; }
+    .exp-row {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; padding: 3px 0; font-size: 12px;
+      border-bottom: 1px solid #222834;
+    }
+    .exp-row:last-child { border-bottom: none; }
+    .exp-target { display: flex; align-items: center; gap: 5px; }
+    .exp-blk {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px; font-weight: 700; padding: 1px 4px;
+      border-radius: 3px; background: #222b3a; color: #cbd5e1;
+    }
+    .exp-param { color: var(--text); }
+    .exp-range { color: #e2e8f0; white-space: nowrap; }
+    .exp-arrow { color: var(--muted); margin: 0 3px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .card-foot {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 8px; padding-top: 6px;
+      border-top: 1px solid #222834; font-size: 12px;
+    }
+    .author { color: var(--muted); font-style: italic; }
+    .back-top {
+      color: var(--muted); text-decoration: none; font-size: 11px;
+      padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border);
+    }
+    .back-top:hover { color: var(--accent); border-color: var(--accent); }
     @media print {
       @page { size: A4 landscape; margin: 10mm; }
       body { background: #fff; color: #111; padding: 0; font-size: 11px; }
+      nav.toc, .back-top { display: none; }
       header.top { border-color: #ccc; }
-      header.top .sub, .arrow, td.off, .chip-off, td.badge-off {
-        color: #555;
-      }
+      header.top .sub, .arrow, td.off, .chip-off, td.badge-off,
+      th.th-off, td.off .p-lbl { color: #777; }
       .preset-card {
         background: #fff; border: 1px solid #bbb; page-break-inside: avoid;
       }
       .preset-card h2 { color: #0f4c81; }
-      th { background: #eef2f6; color: #111; }
+      th.th-on, .ctrl-table th { background: #e8eef5; color: #111; }
+      th.th-off { background: #f6f7f9; }
       th, td { border-color: #ccc; padding: 3px 5px; }
+      td.on { color: #111; }
+      td.on .p-lbl { color: #1d4ed8; }
       .chip-on { background: #e2e8f0; color: #000; border-color: #64748b; }
       td.badge-on { color: #15803d; }
+      .exp-card { background: #fff; border-color: #ccc; }
+      .exp-head { background: #eef2f6; color: #111; border-color: #ccc; }
+      .exp-row { border-color: #e5e7eb; }
+      .exp-blk { background: #e2e8f0; color: #111; }
+      .exp-param, .exp-range { color: #111; }
+      .card-foot { border-color: #ddd; }
     }
   """
   return (
@@ -558,7 +652,7 @@ def _wrap_html_document(
     f"<title>Valeton GP-200 Presets Summary — {escape(folder_name)}</title>\n"
     f"<style>{css}</style>\n"
     "</head>\n<body>\n"
-    '<header class="top">'
+    '<header id="top" class="top">'
     f"<h1>Valeton GP-200 Presets Summary — <code>{escape(folder_name)}</code>"
     "</h1>"
     '<div class="sub">'
@@ -566,6 +660,7 @@ def _wrap_html_document(
     f"<strong>Presets:</strong> {preset_count} | "
     f"<strong>Generated:</strong> {escape(timestamp)}"
     "</div></header>\n"
+    f"{toc_html}\n"
     f"<main>{cards_html}</main>\n"
     "</body>\n</html>\n"
   )
@@ -574,7 +669,7 @@ def _wrap_html_document(
 def generate_summary(
   presets_dir: Path,
   output_path: Path,
-  formats: tuple[str, ...] = ("md",),
+  formats: tuple[str, ...] = ("html",),
 ) -> list[Path]:
   """Export all .prst presets in presets_dir into requested formats."""
   files = sorted(presets_dir.glob("*.prst"))
@@ -594,17 +689,7 @@ def generate_summary(
     if fmt not in SUPPORTED_FORMATS:
       raise ValueError(f"Unsupported summary format: '{fmt}'")
     target = output_path.with_suffix(f".{fmt}")
-    if fmt == "md":
-      sections = [
-        f"# Valeton GP-200 Presets Summary — `{folder_name}`\n",
-        f"**Folder:** `{display_path}` | "
-        f"**Presets:** {len(presets)} | **Generated:** {timestamp}\n",
-        "---\n",
-      ]
-      sections.extend(render_preset_markdown(p) for p in presets)
-      target.write_text("\n".join(sections), encoding="utf-8")
-      written.append(target)
-    elif fmt == "txt":
+    if fmt == "txt":
       header = [
         f"VALETON GP-200 PRESETS SUMMARY — {folder_name}",
         f"Folder   : {display_path}",
@@ -615,9 +700,21 @@ def generate_summary(
       target.write_text("\n".join(header + body), encoding="utf-8")
       written.append(target)
     elif fmt == "html":
-      cards = "\n".join(render_preset_html(p) for p in presets)
+      toc_entries: list[tuple[str, str]] = []
+      card_list: list[str] = []
+      for idx, preset in enumerate(presets, start=1):
+        stem = preset.path.stem if preset.path is not None else preset.name
+        anchor_id = _make_anchor_id(idx, stem)
+        toc_entries.append((anchor_id, stem))
+        card_list.append(render_preset_html(preset, anchor_id=anchor_id))
+      toc_html = _render_toc_html(toc_entries)
       html_doc = _wrap_html_document(
-        folder_name, display_path, len(presets), timestamp, cards
+        folder_name,
+        display_path,
+        len(presets),
+        timestamp,
+        toc_html,
+        "\n".join(card_list),
       )
       target.write_text(html_doc, encoding="utf-8")
       written.append(target)

@@ -22,7 +22,7 @@ from gp200.prst import (
   verify_prst_checksum,
   write_exp_slot,
 )
-from gp200.summary import format_chain_line, generate_summary
+from gp200.summary import generate_summary, render_preset_html
 from gp200.sync import load_sync_config, run_sync
 
 
@@ -348,17 +348,6 @@ max = "master"
   assert exps[(5, 6)] == (4500.0, 18000.0)
 
 
-def test_summary_chain_line_formats_on_and_off() -> None:
-  raw = build_patch("Visual", enabled_slots={3, 5})
-  preset = parse_preset_bytes(raw)
-  chain_str = format_chain_line(preset)
-  assert "**`AMP`**" in chain_str
-  assert "**`CAB`**" in chain_str
-  assert "`wah`" in chain_str
-  assert chain_str.startswith("⤴️ → ")
-  assert chain_str.endswith(" → ⤵️")
-
-
 def test_fixed_eq_block_applies_and_protects_special_eq(tmp_path: Path) -> None:
   src_dir = tmp_path / "presets"
   out_dir = tmp_path / "updated"
@@ -533,19 +522,37 @@ ignore = ["EXP 1B", "EXP 2"]
   assert exps_3b[(5, 6)] == (4500.0, 7000.0)
 
 
+def test_summary_html_renders_active_headers_ctrls_and_exp() -> None:
+  raw = build_patch(
+    "Visual",
+    enabled_slots={3, 5},
+    ctrl_masks={1: slots_to_ctrl_mask(["DLY", "RVB"])},
+    exp_1a_slots=[(10, 0, 100.0, 60.0)],
+  )
+  preset = parse_preset_bytes(raw)
+  html = render_preset_html(preset, anchor_id="p01-visual")
+  assert 'id="p01-visual"' in html
+  assert '<th class="th-on">AMP</th>' in html
+  assert '<th class="th-off">WAH</th>' in html
+  assert "<th>1</th>" in html
+  assert '<div class="ctrl-slot">DLY</div>' in html
+  assert '<div class="ctrl-slot">RVB</div>' in html
+  assert "exp-card exp-1a" in html
+  assert 'href="#top"' in html
+
+
 def test_generate_summary_all_formats(tmp_path: Path) -> None:
   src_dir = tmp_path / "presets"
   src_dir.mkdir()
   (src_dir / "01-A Clean.prst").write_bytes(build_patch("Clean"))
 
   written = generate_summary(
-    src_dir, src_dir / "presets_summary.md", formats=("md", "html", "txt")
+    src_dir, src_dir / "presets_summary.html", formats=("html", "txt")
   )
-  assert len(written) == 3
-  assert (src_dir / "presets_summary.md").is_file()
-  assert "<!doctype html>" in (src_dir / "presets_summary.html").read_text(
-    encoding="utf-8"
-  )
+  assert len(written) == 2
+  html_text = (src_dir / "presets_summary.html").read_text(encoding="utf-8")
+  assert "<!doctype html>" in html_text
+  assert 'class="toc"' in html_text
   assert "01-A Clean" in (src_dir / "presets_summary.txt").read_text(
     encoding="utf-8"
   )

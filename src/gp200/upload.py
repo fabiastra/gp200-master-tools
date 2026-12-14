@@ -745,8 +745,8 @@ def pull_slots(
   print("=" * 64)
   print(f"[OK] {saved}/{len(slots)} preset(s) saved to: {dest_dir.resolve()}")
   if generate_md and saved > 0:
-    md_path = dest_dir / "presets_summary.md"
-    written = generate_summary(dest_dir, md_path, formats=("md",))
+    html_path = dest_dir / "presets_summary.html"
+    written = generate_summary(dest_dir, html_path, formats=("html",))
     for path in written:
       print(f"[OK] {saved} preset(s) summarized in: {path.resolve()}")
   print("=" * 64)

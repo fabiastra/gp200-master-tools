@@ -23,9 +23,9 @@ def cmd_summary(args: argparse.Namespace) -> int:
   output_path = (
     args.out.expanduser()
     if args.out is not None
-    else presets_dir / "presets_summary.md"
+    else presets_dir / "presets_summary.html"
   )
-  formats = ("md", "html", "txt") if args.format == "all" else (args.format,)
+  formats = ("html", "txt") if args.format == "all" else (args.format,)
   written = generate_summary(presets_dir, output_path, formats=formats)
   if not written:
     print(f"[WARN] No .prst files found in: {presets_dir}")
@@ -130,7 +130,7 @@ def build_parser() -> argparse.ArgumentParser:
 
   p_sum = sub.add_parser(
     "summary",
-    help="Export presets summary (Markdown, HTML, TXT).",
+    help="Export presets summary (HTML, TXT).",
   )
   p_sum.add_argument(
     "--dir", type=Path, help="Directory containing .prst files."
@@ -142,9 +142,9 @@ def build_parser() -> argparse.ArgumentParser:
   )
   p_sum.add_argument(
     "--format",
-    choices=("md", "html", "txt", "all"),
-    default="md",
-    help="Output format: md, html, txt, or all (default: md).",
+    choices=("html", "txt", "all"),
+    default="html",
+    help="Output format: html, txt, or all (default: html).",
   )
   p_sum.add_argument("--config", type=Path, help="Path to config.toml.")
   p_sum.set_defaults(func=cmd_summary)
@@ -217,7 +217,7 @@ def build_parser() -> argparse.ArgumentParser:
   p_up.add_argument(
     "--no-summary",
     action="store_true",
-    help="Skip Markdown summary when using --pull.",
+    help="Skip HTML summary when using --pull.",
   )
   p_up.add_argument(
     "--port", type=str, help="Substring of MIDI port name (macOS/Linux)."
@@ -278,7 +278,7 @@ def build_parser() -> argparse.ArgumentParser:
   p_pull.add_argument(
     "--no-summary",
     action="store_true",
-    help="Save .prst files without generating presets_summary.md.",
+    help="Save .prst files without generating presets_summary.html.",
   )
   p_pull.set_defaults(func=cmd_pull)
 

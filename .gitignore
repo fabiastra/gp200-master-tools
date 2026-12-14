@@ -24,6 +24,7 @@ venv/
 atualizados/
 config.toml
 copiar_complicados.sh
+complicados.md
 da_gp200/
 diagnostico_prst.py
 diff_*.txt
