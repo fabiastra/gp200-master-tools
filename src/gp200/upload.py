@@ -65,6 +65,7 @@ class MidiConfig:
   presets_dir: Path
   source_presets_dir: Path
   pull_dir: Path
+  backup_dir: Path
   port_hint: str = "GP-200"
   test_slot: str = "08-A"
   chunk_delay: float = 0.06
@@ -78,6 +79,7 @@ def load_midi_config(
   config_path: Path | None = None,
   dir_override: Path | None = None,
   pull_dir_override: Path | None = None,
+  backup_dir_override: Path | None = None,
 ) -> MidiConfig:
   """Load MIDI uploader and pull settings from config.toml."""
   raw: dict = {}
@@ -108,6 +110,13 @@ def load_midi_config(
   else:
     pull_dir = source_presets_dir / "from_gp200"
 
+  if backup_dir_override is not None:
+    backup_dir = backup_dir_override.expanduser()
+  elif "backup_dir" in paths_cfg:
+    backup_dir = Path(paths_cfg["backup_dir"]).expanduser()
+  else:
+    backup_dir = pull_dir.parent
+
   pull_banks = tuple(int(b) for b in midi_cfg.get("pull_banks", []))
   skip_upload = frozenset(
     str(code).strip().upper()
@@ -121,6 +130,7 @@ def load_midi_config(
     presets_dir=presets_dir,
     source_presets_dir=source_presets_dir,
     pull_dir=pull_dir,
+    backup_dir=backup_dir,
     port_hint=str(midi_cfg.get("port_hint", "GP-200")),
     test_slot=str(midi_cfg.get("test_slot", "08-A")),
     chunk_delay=float(midi_cfg.get("chunk_delay", 0.06)),
@@ -709,12 +719,9 @@ def pull_slots(
     mido.open_input(in_name) as inport,
     mido.open_output(out_name) as outport,
   ):
-    active_slot = do_handshake(inport, outport, mido)
-    active_lbl = slot_to_label(active_slot)
-    print(
-      f"[OK] Handshake complete (active slot: {active_lbl})\n",
-      flush=True,
-    )
+    time.sleep(0.10)
+    drain_input(inport)
+    print("[OK] Read-only pull (no Editor Mode handshake)\n", flush=True)
 
     for idx, slot in enumerate(slots, start=1):
       label = slot_to_label(slot)
@@ -753,14 +760,14 @@ def pull_slots(
   return 0 if saved > 0 else 1
 
 
-def backup_before_clear(
+def backup_before_upload(
   target_slots: list[int], cfg: MidiConfig, port_hint: str
 ) -> int:
   """Pull current GP-200 patches into a timestamped 99_backup folder."""
-  stamp = datetime.now().strftime("%Y-%m-%d %H-%M-%S")
-  backup_dir = cfg.pull_dir.parent / f"99_backup {stamp}"
+  stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+  backup_dir = cfg.backup_dir / f"99_backup {stamp}"
   backup_slots = sorted(set(collect_pull_slots(cfg)) | set(target_slots))
-  print(f"[INFO] Creating pre-clear backup in: {backup_dir}")
+  print(f"[INFO] Creating backup in: {backup_dir}")
   return pull_slots(
     backup_slots,
     cfg,
@@ -801,6 +808,7 @@ def run_upload(args: argparse.Namespace) -> int:
       config_path=args.config,
       dir_override=args.dir,
       pull_dir_override=getattr(args, "pull_dir", None),
+      backup_dir_override=getattr(args, "backup_dir", None),
     )
     port_hint = args.port or cfg.port_hint
     sniff_secs = getattr(args, "sniff", None)
@@ -827,6 +835,7 @@ def run_upload(args: argparse.Namespace) -> int:
       print(f"[WARN] No uploadable .prst files found in: {cfg.presets_dir}")
       return 1
 
+    do_backup = bool(getattr(args, "backup", False))
     clear_first = bool(getattr(args, "clear", False))
     clear_prst: bytes | None = None
     if clear_first:
@@ -842,7 +851,12 @@ def run_upload(args: argparse.Namespace) -> int:
       prepared.append((slot, fpath, image, chunks))
 
     if args.dry_run:
-      mode_note = " (with backup + clear)" if clear_first else ""
+      notes: list[str] = []
+      if do_backup:
+        notes.append("backup")
+      if clear_first:
+        notes.append("clear")
+      mode_note = f" (with {' + '.join(notes)})" if notes else ""
       print(
         f"[DRY-RUN] Validated {len(prepared)} preset(s) for USB-MIDI"
         f"{mode_note}:"
@@ -865,11 +879,11 @@ def run_upload(args: argparse.Namespace) -> int:
       return 1
 
     target_slots = [slot for slot, _, _, _ in prepared]
-    if clear_first:
-      rc = backup_before_clear(target_slots, cfg, port_hint)
+    if do_backup:
+      rc = backup_before_upload(target_slots, cfg, port_hint)
       if rc != 0:
         print(
-          "[ERROR] Pre-clear backup failed; aborting upload.",
+          "[ERROR] Pre-upload backup failed; aborting upload.",
           file=sys.stderr,
         )
         return rc
@@ -992,4 +1006,3 @@ def run_upload(args: argparse.Namespace) -> int:
   except (RuntimeError, ValueError, OSError) as exc:
     print(f"[ERROR] {exc}", file=sys.stderr)
     return 1
-
