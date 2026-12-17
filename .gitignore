@@ -6,8 +6,8 @@ __pycache__/
 .eggs/
 build/
 dist/
-.venv/
 venv/
+.venv/
 
 # Tooling caches
 .pytest_cache/
@@ -34,6 +34,7 @@ dump_project.sh
 from_gp200/
 my_run_all.sh
 my_summary.sh
+my_*.sh
 output/
 presets_resumo.html
 presets_resumo.md
