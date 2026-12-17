@@ -226,7 +226,7 @@ Define os diretórios padrão (suporta `~` para a pasta do usuário).
 presets_dir = "~/Music/Valeton/01_base"        # Origem (somente leitura)
 output_dir  = "~/Music/Valeton/02_atualizados" # Destino do `gp200 sync` e origem padrão do `upload`
 pull_dir    = "~/Music/Valeton/03_da_gp200"    # Destino do `gp200 pull`
-backup_dir  = "~/Music/Valeton"                # Pasta-pai para `99_backup YYYY-MM-DD_HH-MM-SS`
+backup_dir  = "~/Music/Valeton"                # Pasta-pai para `99_backup_YYYY-MM-DD_HH-MM-SS`
 
 ```
 
@@ -247,6 +247,7 @@ Você pode declarar quantas tabelas `[[rules]]` precisar. Cada regra escolhe uma
 | `block_sources` | Tabela `{ SLOT = ORIGEM }` | `{}` | Sobrescreve a fonte de blocos específicos. Aceita um patch (`"01-A"`) ou `"config"` (lê de `[fixed_blocks.<SLOT>]`). |
 | `patch_vol` | Booleano | `true` | Copia o `Patch Vol` da fonte. |
 | `fx_loop` | Booleano | `true` | Copia os níveis `Send` e `Return` do `FX Loop` da fonte. |
+| `fx_loop_pos` | Booleano | `false` | Copia as posições de `Send`/`Return` do `FX Loop` na cadeia e o modo `Series`/`Parallel` da fonte (preservando a ordem dos 11 módulos de cada preset). |
 | `include_source` | Booleano | `true` se `bank:XX`, senão `false` | Se `true`, também grava os próprios presets da fonte em `output_dir` (e aplica neles `block_sources = "config"` ou `[overrides]`). |
 
 **Exemplo:**
@@ -483,7 +484,7 @@ CAB = { user_ir = 20, LowCut = 40, HighCut = 9000 }
 
 1. Ative `[ctrl_remap]` com `enabled = true` e defina `moves = ["5 -> 1", "1 -> 6", "6 -> 5"]`.
 2. Rode `gp200 sync` e confira os novos `CTRLs` no resumo HTML.
-3. **Volte `enabled = false**` assim que adotar os arquivos gerados como sua nova base, para não girar os footswitches novamente no próximo sync.
+3. **Volte `enabled = false`** assim que adotar os arquivos gerados como sua nova base, para não girar os footswitches novamente no próximo sync.
 
 ### Adicionar o nome de um efeito que apareceu em hexadecimal (ex.: `002F`)
 

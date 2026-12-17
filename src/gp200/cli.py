@@ -197,11 +197,24 @@ def build_parser() -> argparse.ArgumentParser:
     help="Upload all matching XX-Y presets to their corresponding slots.",
   )
   p_up.add_argument(
+    "--backup",
+    action="store_true",
+    help=(
+      "Back up GP-200 slots into a timestamped 99_backup folder "
+      "inside paths.backup_dir before uploading (off by default)."
+    ),
+  )
+  p_up.add_argument(
+    "--backup-dir",
+    type=Path,
+    help="Parent directory where --backup creates 99_backup folders.",
+  )
+  p_up.add_argument(
     "--clear",
     action="store_true",
     help=(
-      "Backup unit to timestamped 99_backup folder, clear target slots, "
-      "then upload."
+      "Wipe target slots (It's GP-200) before uploading. "
+      "Does NOT create a backup unless --backup is also passed."
     ),
   )
   p_up.add_argument(
@@ -254,7 +267,7 @@ def build_parser() -> argparse.ArgumentParser:
 
   p_pull = sub.add_parser(
     "pull",
-    help="Download presets from GP-200 flash to .prst files + Markdown.",
+    help="Download presets from GP-200 flash to .prst files + HTML.",
   )
   p_pull.add_argument(
     "--banks",

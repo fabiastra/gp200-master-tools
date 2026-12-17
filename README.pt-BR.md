@@ -20,7 +20,7 @@ Defina seus amplificadores, gabinetes, curvas de EQ, layouts de footswitch e pos
 ## Instalação
 
 ```bash
-git clone [https://github.com/fabiastra/gp200-master-tools.git](https://github.com/fabiastra/gp200-master-tools.git)
+git clone https://github.com/fabiastra/gp200-master-tools.git
 cd gp200-master-tools
 
 python3 -m venv .venv
@@ -101,12 +101,12 @@ gp200 upload --all --backup --clear --pull
 
 ```
 
-> **Importante sobre `--clear` e `--backup`:** Por padrão, o `gp200 upload` **não** faz backup automático (`--backup` vem desligado). A flag `--clear` apenas apaga os slots de destino antes da gravação — se quiser salvar um backup com data/hora (`99_backup YYYY-MM-DD_HH-MM-SS` em `paths.backup_dir`) antes de limpar ou sobrescrever, passe `--backup` explicitamente (ex.: `gp200 upload --all --backup --clear`).
+> **Importante sobre `--clear` e `--backup`:** Por padrão, o `gp200 upload` **não** faz backup automático (`--backup` vem desligado). A flag `--clear` apenas apaga os slots de destino antes da gravação — se quiser salvar um backup com data/hora (`99_backup_YYYY-MM-DD_HH-MM-SS` em `paths.backup_dir`) antes de limpar ou sobrescrever, passe `--backup` explicitamente (ex.: `gp200 upload --all --backup --clear`).
 
 ## Notas sobre o Formato Binário `.prst`
 
 * **Checksum**: Os 2 bytes finais armazenam a soma de 16 bits em big-endian de todos os bytes anteriores (`struct.pack(">H", sum(buf[:-2]) & 0xFFFF)`).
-* **Máscara de `CTRL 1–8**`: Apenas os bits `0..10` (`mask & 0x07FF`) representam os 11 slots de efeito (`PRE` a `VOL`). Os bits `11..15` podem conter lixo de memória e são filtrados.
+* **Máscara de `CTRL 1–8`**: Apenas os bits `0..10` (`mask & 0x07FF`) representam os 11 slots de efeito (`PRE` a `VOL`). Os bits `11..15` podem conter lixo de memória e são filtrados.
 * **Pedais de Expressão**: Os valores de repouso do mestre seguem a prioridade (`EXP 1A` ponta/`MAX` → `EXP 2` calcanhar/`MIN` → `EXP 1B` ponta/`MAX`), mantendo os destinos alinhados sem sobrescrever o extremo de efeito.
 
 ## Desenvolvimento

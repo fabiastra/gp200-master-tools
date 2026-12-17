@@ -765,7 +765,7 @@ def backup_before_upload(
 ) -> int:
   """Pull current GP-200 patches into a timestamped 99_backup folder."""
   stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-  backup_dir = cfg.backup_dir / f"99_backup {stamp}"
+  backup_dir = cfg.backup_dir / f"99_backup_{stamp}"
   backup_slots = sorted(set(collect_pull_slots(cfg)) | set(target_slots))
   print(f"[INFO] Creating backup in: {backup_dir}")
   return pull_slots(

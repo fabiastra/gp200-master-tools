@@ -170,7 +170,7 @@ Writes `.prst` files directly to GP-200 flash memory over USB-MIDI SysEx (`0x12`
 | `--slot CODE` | `01-A`..`64-D` | `midi.test_slot` (`08-A`) | Single destination slot when `--all` is not set. |
 | `--preset CODE` | `01-A`..`64-D` | same as `--slot` | Local source patch to write into `--slot` (e.g., send `01-A` to test slot `08-A`). |
 | `--all` | Flag | `false` | Upload all `XX-Y` presets to their matching slots (skipping `midi.skip_upload`). |
-| `--backup` | Flag | `false` | Back up current GP-200 patches into a timestamped `99_backup YYYY-MM-DD_HH-MM-SS` folder inside `paths.backup_dir` before uploading. |
+| `--backup` | Flag | `false` | Back up current GP-200 patches into a timestamped `99_backup_YYYY-MM-DD_HH-MM-SS` folder inside `paths.backup_dir` before uploading. |
 | `--backup-dir PATH` | Directory | `paths.backup_dir` | Parent folder used by `--backup`. |
 | `--clear` | Flag | `false` | Wipe target slots (`It's GP-200`) before uploading. Does **not** create a backup unless `--backup` is also passed. |
 | `--pull` | Flag | `false` | After upload finishes, pauses so you can power-cycle the GP-200, then pulls uploaded slots back and generates an HTML summary. |
@@ -226,7 +226,7 @@ Defines default folders (`~` expands to your home directory).
 presets_dir = "~/Music/Valeton/01_base"        # Read-only source presets
 output_dir  = "~/Music/Valeton/02_atualizados" # `gp200 sync` output & default `upload` input
 pull_dir    = "~/Music/Valeton/03_da_gp200"    # `gp200 pull` output
-backup_dir  = "~/Music/Valeton"                # Parent folder for `99_backup YYYY-MM-DD_HH-MM-SS`
+backup_dir  = "~/Music/Valeton"                # Parent folder for `99_backup_YYYY-MM-DD_HH-MM-SS`
 
 ```
 
@@ -247,6 +247,7 @@ You can declare as many `[[rules]]` tables as needed. Each rule picks a source a
 | `block_sources` | Table `{ SLOT = SRC }` | `{}` | Per-block source override. Accepts a patch code (`"01-A"`) or `"config"` (reads from `[fixed_blocks.<SLOT>]`). |
 | `patch_vol` | Bool | `true` | Sync `Patch Vol` from the source. |
 | `fx_loop` | Bool | `true` | Sync `FX Loop` `Send` and `Return` levels from the source. |
+| `fx_loop_pos` | Bool | `false` | Sync `FX Loop` `Send`/`Return` chain positions and `Series`/`Parallel` mode from the source (preserving each target's 11-module order). |
 | `include_source` | Bool | `true` for `bank:XX`, else `false` | If `true`, also writes source patches into `output_dir` (applying `block_sources = "config"` or `[overrides]`). |
 
 **Example:**

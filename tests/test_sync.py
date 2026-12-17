@@ -587,3 +587,108 @@ def test_upload_skip_list_and_clear_patch(tmp_path: Path) -> None:
   assert parse_preset_bytes(cleared).name == "It's GP-200"
   assert not find_exp_entries(cleared)
 
+def test_midi_config_backup_dir_and_upload_flags(
+  tmp_path: Path, capsys
+) -> None:
+  from gp200.cli import build_parser
+  from gp200.upload import load_midi_config
+
+  out_dir = tmp_path / "updated"
+  out_dir.mkdir()
+  raw_1224 = bytearray(build_patch("Clean"))
+  if len(raw_1224) < 1224:
+    raw_1224.extend(b"\x00" * (1224 - len(raw_1224)))
+  update_prst_checksum(raw_1224)
+  (out_dir / "01-A Clean.prst").write_bytes(raw_1224)
+  bkp_dir = tmp_path / "backups"
+
+  cfg_file = tmp_path / "config.toml"
+  cfg_file.write_text(
+    f'[paths]\npresets_dir = "{out_dir}"\n'
+    f'output_dir = "{out_dir}"\nbackup_dir = "{bkp_dir}"\n',
+    encoding="utf-8",
+  )
+
+  cfg = load_midi_config(config_path=cfg_file)
+  assert cfg.backup_dir == bkp_dir
+
+  parser = build_parser()
+  args = parser.parse_args(
+    [
+      "upload",
+      "--config",
+      str(cfg_file),
+      "--all",
+      "--backup",
+      "--clear",
+      "--dry-run",
+    ]
+  )
+  assert args.func(args) == 0
+  stdout = capsys.readouterr().out
+  assert "(with backup + clear)" in stdout
+
+
+def test_sync_fx_loop_pos_preserves_custom_chain_order(tmp_path: Path) -> None:
+  src_dir = tmp_path / "presets"
+  out_dir = tmp_path / "updated"
+  src_dir.mkdir()
+
+  # Master 01-A: Send=11, Return=11, Series mode
+  master = bytearray(build_patch("Master"))
+  m_ch = master.find(CHAIN_MAGIC)
+  master[m_ch + 6] = 11
+  master[m_ch + 7] = 11
+  master[m_ch + 19] = 1
+  m_mrap = master.find(MRAP_MAGIC)
+  struct.pack_into("<H", master, m_mrap + 26, 1)
+  update_prst_checksum(master)
+  (src_dir / "01-A Master.prst").write_bytes(master)
+
+  # Target 06-A: Send=0, Return=8, Parallel mode, custom reversed slot order
+  custom_order = tuple(reversed(range(11)))
+  target = bytearray(build_patch("Target"))
+  t_ch = target.find(CHAIN_MAGIC)
+  target[t_ch + 6] = 0
+  target[t_ch + 7] = 8
+  target[t_ch + 8 : t_ch + 19] = bytes(custom_order)
+  target[t_ch + 19] = 0
+  update_prst_checksum(target)
+  (src_dir / "06-A Target.prst").write_bytes(target)
+
+  cfg_file = tmp_path / "config.toml"
+  cfg_file.write_text(
+    f"""
+[paths]
+presets_dir = "{src_dir}"
+output_dir = "{out_dir}"
+
+[[rules]]
+name = "FX Loop Position"
+source = "bank:01"
+target_banks = [6]
+blocks = []
+patch_vol = false
+fx_loop = false
+fx_loop_pos = true
+include_source = false
+""",
+    encoding="utf-8",
+  )
+
+  cfg = load_sync_config(config_path=cfg_file)
+  results, warnings = run_sync(cfg)
+  assert not warnings
+  assert len(results) == 1
+  assert "Pos (0,8) -> (11,11)" in (results[0].fx_change or "")
+  assert "Mode Parallel -> Series" in (results[0].fx_change or "")
+
+  out_bytes = (out_dir / "06-A Target.prst").read_bytes()
+  assert verify_prst_checksum(out_bytes)
+  parsed = parse_preset_bytes(out_bytes)
+  assert parsed.chain is not None
+  assert parsed.chain.send_pos == 11
+  assert parsed.chain.ret_pos == 11
+  assert parsed.chain.fx_series is True
+  assert parsed.chain.slot_order == custom_order
+

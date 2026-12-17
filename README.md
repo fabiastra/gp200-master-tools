@@ -101,7 +101,7 @@ gp200 upload --all --backup --clear --pull
 
 ```
 
-> **Important note on `--clear` and `--backup`:** By default, `gp200 upload` does **not** create an automatic backup (`--backup` is off by default). The `--clear` flag only wipes target slots before writing — if you want a timestamped backup (`99_backup YYYY-MM-DD_HH-MM-SS` inside `paths.backup_dir`) before clearing or overwriting, pass `--backup` explicitly (e.g. `gp200 upload --all --backup --clear`).
+> **Important note on `--clear` and `--backup`:** By default, `gp200 upload` does **not** create an automatic backup (`--backup` is off by default). The `--clear` flag only wipes target slots before writing — if you want a timestamped backup (`99_backup_YYYY-MM-DD_HH-MM-SS` inside `paths.backup_dir`) before clearing or overwriting, pass `--backup` explicitly (e.g. `gp200 upload --all --backup --clear`).
 
 ## `.prst` Binary Format Notes
 

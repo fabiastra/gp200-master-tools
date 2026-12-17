@@ -21,8 +21,10 @@ from gp200.prst import (
   clear_exp_slot,
   find_all_ctrl_offsets,
   find_all_exp_offsets,
+  find_chain_offset,
   find_exp_entries,
   find_fx_levels_offset,
+  find_fx_mode_offset,
   find_patch_vol_offset,
   find_slot_offset,
   format_ctrl_mask,
@@ -58,6 +60,7 @@ class SyncRule:
   block_sources: dict[str, str] = field(default_factory=dict)
   patch_vol: bool = True
   fx_loop: bool = True
+  fx_loop_pos: bool = False
   include_source: bool = True
 
 
@@ -305,6 +308,7 @@ def load_sync_config(
         },
         patch_vol=bool(item.get("patch_vol", True)),
         fx_loop=bool(item.get("fx_loop", True)),
+        fx_loop_pos=bool(item.get("fx_loop_pos", False)),
         include_source=bool(item.get("include_source", is_bank_src)),
       )
     )
@@ -902,6 +906,8 @@ def apply_block_rule(
         dst_buf[t_vol_off] = m_vol
         result.vol_change = f"{t_vol} -> {m_vol}"
 
+  fx_parts: list[str] = [result.fx_change] if result.fx_change else []
+
   if rule.fx_loop:
     m_fx_off = find_fx_levels_offset(default_src_buf)
     t_fx_off = find_fx_levels_offset(dst_buf)
@@ -911,12 +917,48 @@ def apply_block_rule(
       t_ret, t_send = struct.unpack("<HH", dst_buf[t_fx_off : t_fx_off + 4])
       if (t_ret, t_send) != (m_ret, m_send):
         dst_buf[t_fx_off : t_fx_off + 4] = m_fx_bytes
-        parts = []
         if t_send != m_send:
-          parts.append(f"Send {t_send} -> {m_send}")
+          fx_parts.append(f"Send {t_send} -> {m_send}")
         if t_ret != m_ret:
-          parts.append(f"Return {t_ret} -> {m_ret}")
-        result.fx_change = ", ".join(parts)
+          fx_parts.append(f"Return {t_ret} -> {m_ret}")
+
+  if rule.fx_loop_pos:
+    m_ch_off = find_chain_offset(default_src_buf)
+    t_ch_off = find_chain_offset(dst_buf)
+    if m_ch_off != -1 and t_ch_off != -1:
+      m_spos = default_src_buf[m_ch_off + 2]
+      m_rpos = default_src_buf[m_ch_off + 3]
+      t_spos = dst_buf[t_ch_off + 2]
+      t_rpos = dst_buf[t_ch_off + 3]
+      if (t_spos, t_rpos) != (m_spos, m_rpos):
+        dst_buf[t_ch_off + 2] = m_spos
+        dst_buf[t_ch_off + 3] = m_rpos
+        fx_parts.append(f"Pos ({t_spos},{t_rpos}) -> ({m_spos},{m_rpos})")
+
+      m_mode_off = find_fx_mode_offset(default_src_buf)
+      t_mode_off = find_fx_mode_offset(dst_buf)
+      if m_mode_off != -1 and t_mode_off != -1:
+        m_mode = struct.unpack(
+          "<H", default_src_buf[m_mode_off : m_mode_off + 2]
+        )[0]
+        t_mode = struct.unpack("<H", dst_buf[t_mode_off : t_mode_off + 2])[0]
+        m_bit = 1 if m_mode == 1 else 0
+        if t_mode != m_mode:
+          dst_buf[t_mode_off : t_mode_off + 2] = struct.pack("<H", m_mode)
+          dst_buf[t_ch_off + 15] = m_bit
+          old_m = "Series" if t_mode == 1 else "Parallel"
+          new_m = "Series" if m_mode == 1 else "Parallel"
+          fx_parts.append(f"Mode {old_m} -> {new_m}")
+        elif dst_buf[t_ch_off + 15] != m_bit:
+          dst_buf[t_ch_off + 15] = m_bit
+      elif dst_buf[t_ch_off + 15] != default_src_buf[m_ch_off + 15]:
+        old_m = "Series" if dst_buf[t_ch_off + 15] == 1 else "Parallel"
+        new_m = "Series" if default_src_buf[m_ch_off + 15] == 1 else "Parallel"
+        dst_buf[t_ch_off + 15] = default_src_buf[m_ch_off + 15]
+        fx_parts.append(f"Mode {old_m} -> {new_m}")
+
+  if fx_parts:
+    result.fx_change = ", ".join(fx_parts)
 
   for block_name in rule.blocks:
     slot_id = NAME_TO_SLOT.get(block_name)

@@ -2,9 +2,10 @@
 # Copy this file to `config.toml` in the repository root and adjust your paths.
 
 [paths]
-presets_dir = "~/Music/Valeton/presets"
-output_dir = "~/Music/Valeton/presets/updated"
-pull_dir = "~/Music/Valeton/presets/from_gp200"
+presets_dir = "~/Music/Valeton/01_base"        # Read-only source presets
+output_dir  = "~/Music/Valeton/02_atualizados" # `gp200 sync` output & default `upload` input
+pull_dir    = "~/Music/Valeton/03_da_gp200"    # `gp200 pull` output
+backup_dir  = "~/Music/Valeton"                # Parent folder for `99_backup_YYYY-MM-DD_HH-MM-SS`
 
 # 1. Effect blocks & levels synchronization
 [[rules]]

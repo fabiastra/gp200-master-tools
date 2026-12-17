@@ -341,31 +341,48 @@ def find_ctrl_entries(buf: bytes | bytearray) -> list[CtrlAssignment]:
   return entries
 
 
-def parse_chain(buf: bytes | bytearray) -> ChainInfo | None:
-  """Extract the 11-slot signal chain order and FX Loop routing."""
+def find_chain_offset(buf: bytes | bytearray) -> int:
+  """Return the 16-byte payload offset of the CHAIN_MAGIC block, or -1."""
   pos = 0
   while True:
     idx = buf.find(CHAIN_MAGIC, pos)
     if idx == -1 or idx + 20 > len(buf):
-      return None
-    payload = buf[idx + 4 : idx + 20]
-    send_pos = payload[2]
-    ret_pos = payload[3]
-    slot_order = tuple(payload[4:15])
-    mrap_idx = buf.find(MRAP_MAGIC)
-    if mrap_idx != -1 and mrap_idx + 28 <= len(buf):
-      fx_mode = struct.unpack("<H", buf[mrap_idx + 26 : mrap_idx + 28])[0]
-      fx_series = fx_mode == 1
-    else:
-      fx_series = payload[15] == 1
+      return -1
+    slot_order = buf[idx + 8 : idx + 19]
     if len(set(slot_order)) == 11 and all(0 <= s <= 10 for s in slot_order):
-      return ChainInfo(
-        send_pos=send_pos,
-        ret_pos=ret_pos,
-        slot_order=slot_order,
-        fx_series=fx_series,
-      )
+      return idx + 4
     pos = idx + 1
+
+
+def find_fx_mode_offset(buf: bytes | bytearray) -> int:
+  """Return the offset of FX Loop mode (<H: 0=Parallel, 1=Series), or -1."""
+  mrap_idx = buf.find(MRAP_MAGIC)
+  if mrap_idx == -1 or mrap_idx + 28 > len(buf):
+    return -1
+  return mrap_idx + 26
+
+
+def parse_chain(buf: bytes | bytearray) -> ChainInfo | None:
+  """Extract the 11-slot signal chain order and FX Loop routing."""
+  chain_off = find_chain_offset(buf)
+  if chain_off == -1:
+    return None
+  payload = buf[chain_off : chain_off + 16]
+  send_pos = payload[2]
+  ret_pos = payload[3]
+  slot_order = tuple(payload[4:15])
+  mode_off = find_fx_mode_offset(buf)
+  if mode_off != -1:
+    fx_mode = struct.unpack("<H", buf[mode_off : mode_off + 2])[0]
+    fx_series = fx_mode == 1
+  else:
+    fx_series = payload[15] == 1
+  return ChainInfo(
+    send_pos=send_pos,
+    ret_pos=ret_pos,
+    slot_order=slot_order,
+    fx_series=fx_series,
+  )
 
 
 def parse_preset_bytes(
