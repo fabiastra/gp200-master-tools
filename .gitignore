@@ -29,6 +29,7 @@ da_gp200/
 diagnostico_prst.py
 diff_*.txt
 diff_completo.py
+check_exp_dups.py
 diff_summary.py
 dump_project.sh
 from_gp200/

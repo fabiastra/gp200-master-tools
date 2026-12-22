@@ -5,11 +5,11 @@ import re
 import struct
 import sys
 import time
-import tomllib
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from gp200.config import find_prst_files, load_toml_dict
 from gp200.prst import (
   CHAIN_MAGIC,
   MODULE_MAGIC,
@@ -82,14 +82,7 @@ def load_midi_config(
   backup_dir_override: Path | None = None,
 ) -> MidiConfig:
   """Load MIDI uploader and pull settings from config.toml."""
-  raw: dict = {}
-  resolved = config_path
-  if resolved is None and Path("config.toml").exists():
-    resolved = Path("config.toml")
-
-  if resolved is not None and resolved.exists():
-    with resolved.open("rb") as fh:
-      raw = tomllib.load(fh)
+  raw = load_toml_dict(config_path)
 
   paths_cfg = raw.get("paths", {})
   midi_cfg = raw.get("midi", {})
@@ -262,15 +255,10 @@ def build_clear_prst(
       return raw_tpl
 
   base_bytes: bytes | None = None
-  for directory in search_dirs:
-    if not directory.is_dir():
-      continue
-    for fpath in sorted(directory.glob("*.prst")):
-      raw = fpath.read_bytes()
-      if len(raw) == 1224 and verify_prst_checksum(raw):
-        base_bytes = raw
-        break
-    if base_bytes is not None:
+  for fpath in find_prst_files(search_dirs):
+    raw = fpath.read_bytes()
+    if len(raw) == 1224 and verify_prst_checksum(raw):
+      base_bytes = raw
       break
 
   if base_bytes is None:
@@ -318,13 +306,10 @@ def build_clear_prst(
 
 def load_prst_envelope(search_dirs: tuple[Path, ...]) -> tuple[bytes, bytes]:
   """Borrow 48-byte header & 6-byte footer from an existing .prst if found."""
-  for directory in search_dirs:
-    if not directory.is_dir():
-      continue
-    for fpath in sorted(directory.glob("*.prst")):
-      raw = fpath.read_bytes()
-      if len(raw) == 1224 and raw[:4] == b"TSRP" and raw[0x28:0x2C] == b"MRAP":
-        return raw[:0x30], raw[-8:-2]
+  for fpath in find_prst_files(search_dirs):
+    raw = fpath.read_bytes()
+    if len(raw) == 1224 and raw[:4] == b"TSRP" and raw[0x28:0x2C] == b"MRAP":
+      return raw[:0x30], raw[-8:-2]
   return DEFAULT_PRST_HEADER, DEFAULT_PRST_FOOTER_PREFIX
 
 

@@ -2,10 +2,10 @@
 
 import re
 import struct
-import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from gp200.config import load_toml_dict
 from gp200.effects import (
   CAT_MOD,
   CAT_USER_IR,
@@ -262,14 +262,7 @@ def load_sync_config(
   output_dir_override: Path | None = None,
 ) -> SyncConfig:
   """Load SyncConfig from TOML and apply optional CLI path overrides."""
-  raw: dict = {}
-  resolved_cfg = config_path
-  if resolved_cfg is None and Path("config.toml").exists():
-    resolved_cfg = Path("config.toml")
-
-  if resolved_cfg is not None and resolved_cfg.exists():
-    with resolved_cfg.open("rb") as fh:
-      raw = tomllib.load(fh)
+  raw = load_toml_dict(config_path)
 
   paths_cfg = raw.get("paths", {})
   raw_presets = (
