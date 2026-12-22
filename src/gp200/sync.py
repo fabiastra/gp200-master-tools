@@ -1473,6 +1473,13 @@ def run_sync(cfg: SyncConfig) -> tuple[list[PresetSyncResult], list[str]]:
     (cfg.output_dir / fpath.name).write_bytes(dst_buf)
     results.append(result)
 
+  written_names = {item.filename for item in results}
+  if written_names and cfg.output_dir.resolve() != cfg.presets_dir.resolve():
+    for stale in cfg.output_dir.glob("*.prst"):
+      if stale.name not in written_names:
+        stale.unlink()
+        warnings.append(f"Removed orphan preset from output_dir: {stale.name}")
+
   return results, warnings
 
 

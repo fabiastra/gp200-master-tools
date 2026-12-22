@@ -692,3 +692,23 @@ include_source = false
   assert parsed.chain.fx_series is True
   assert parsed.chain.slot_order == custom_order
 
+
+def test_upload_rejects_missing_preset_and_wrong_size(tmp_path: Path) -> None:
+  import pytest
+
+  from gp200.upload import build_upload_image, collect_upload_jobs
+
+  src_dir = tmp_path / "presets"
+  src_dir.mkdir()
+  (src_dir / "01-A Clean.prst").write_bytes(build_patch("Clean"))
+
+  with pytest.raises(ValueError, match="not found"):
+    collect_upload_jobs(
+      src_dir,
+      upload_all=False,
+      target_slot="08-A",
+      source_code="09-D",
+    )
+
+  with pytest.raises(ValueError, match="expected 1224"):
+    build_upload_image(build_patch("Clean"), slot=0)

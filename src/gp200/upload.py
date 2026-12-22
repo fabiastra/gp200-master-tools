@@ -213,10 +213,12 @@ def nibble_decode(nibbles: list[int] | tuple[int, ...]) -> bytes:
 
 def build_upload_image(prst_bytes: bytes, slot: int) -> bytes:
   """Build 1184-byte flash image targeting slot (0..255) from a .prst file."""
+  if len(prst_bytes) != 1224:
+    raise ValueError(
+      f"Unexpected .prst size ({len(prst_bytes)} bytes; expected 1224)."
+    )
   if not verify_prst_checksum(prst_bytes):
     raise ValueError("Invalid .prst checksum (trailing 2-byte sum mismatch).")
-  if len(prst_bytes) < 0x38:
-    raise ValueError(f"Unexpected .prst size ({len(prst_bytes)} bytes).")
   s = slot & 0xFF
   preamble = bytes([
     0x00, 0x00, 0x04, 0x00, 0x01, 0x00, s, 0x00,
@@ -642,7 +644,9 @@ def collect_upload_jobs(
   code_index = index_presets_by_code(files)
   _, _, dst_slot = parse_slot_code(target_slot)
   pick_key = (source_code or slot_to_label(dst_slot)).upper()
-  chosen = code_index.get(pick_key) or files[0]
+  chosen = code_index.get(pick_key)
+  if chosen is None:
+    raise ValueError(f"Preset '{pick_key}' not found in {presets_dir}.")
   return [(dst_slot, chosen)]
 
 
