@@ -5,7 +5,7 @@ import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from gp200.config import load_toml_dict
+from gp200.config import collect_config_warnings, load_toml_dict
 from gp200.effects import (
   CAT_MOD,
   CAT_USER_IR,
@@ -162,6 +162,7 @@ class SyncConfig:
   exp: ExpPolicy = field(default_factory=ExpPolicy)
   overrides_enabled: bool = False
   overrides: dict = field(default_factory=dict)
+  config_warnings: tuple[str, ...] = ()
 
 
 @dataclass
@@ -474,6 +475,7 @@ def load_sync_config(
     exp=exp,
     overrides_enabled=overrides_enabled,
     overrides=raw_overrides,
+    config_warnings=tuple(collect_config_warnings(raw)),
   )
 
 
@@ -1325,7 +1327,7 @@ def run_sync(cfg: SyncConfig) -> tuple[list[PresetSyncResult], list[str]]:
   code_index = index_presets_by_code(files)
   buf_cache: dict[str, bytearray] = {}
   results: list[PresetSyncResult] = []
-  warnings: list[str] = []
+  warnings: list[str] = list(cfg.config_warnings)
 
   for fpath in files:
     p_match = PATCH_PREFIX_RE.match(fpath.name)

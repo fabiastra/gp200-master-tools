@@ -9,7 +9,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from gp200.config import find_prst_files, load_toml_dict
+from gp200.config import (
+  collect_config_warnings,
+  find_prst_files,
+  load_toml_dict,
+)
 from gp200.midi_sysex import (
   EXPECTED_READ_OFFSETS,
   build_enter_editor_mode,
@@ -79,6 +83,7 @@ class MidiConfig:
   pull_banks: tuple[int, ...] = ()
   skip_upload: frozenset[str] = frozenset()
   clear_template: Path | None = None
+  config_warnings: tuple[str, ...] = ()
 
 
 def load_midi_config(
@@ -137,6 +142,7 @@ def load_midi_config(
     pull_banks=pull_banks,
     skip_upload=skip_upload,
     clear_template=clear_template,
+    config_warnings=tuple(collect_config_warnings(raw)),
   )
 
 
@@ -639,6 +645,8 @@ def run_pull(args: argparse.Namespace) -> int:
       config_path=args.config,
       pull_dir_override=args.out_dir,
     )
+    for warn in cfg.config_warnings:
+      print(f"[WARN] {warn}", file=sys.stderr)
     port_hint = args.port or cfg.port_hint
     slots = collect_pull_slots(cfg, args.banks, args.slots)
     return pull_slots(
@@ -665,6 +673,8 @@ def run_upload(args: argparse.Namespace) -> int:
       pull_dir_override=getattr(args, "pull_dir", None),
       backup_dir_override=getattr(args, "backup_dir", None),
     )
+    for warn in cfg.config_warnings:
+      print(f"[WARN] {warn}", file=sys.stderr)
     port_hint = args.port or cfg.port_hint
     sniff_secs = getattr(args, "sniff", None)
     if sniff_secs is not None:
