@@ -13,6 +13,8 @@ def cmd_summary(args: argparse.Namespace) -> int:
     config_path=args.config,
     presets_dir_override=args.dir,
   )
+  for warn in cfg.config_warnings:
+    print(f"[WARN] {warn}", file=sys.stderr)
   presets_dir = cfg.presets_dir
   if not presets_dir.is_dir():
     print(
